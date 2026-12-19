@@ -1,0 +1,63 @@
+
+spring:
+  application:
+    name: customer-service
+
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:oracle:thin:@//localhost:1521/FREEPDB1_DEV
+    username: BANKING_DEV
+    password: "Trendy123"
+    driver-class-name: oracle.jdbc.OracleDriver
+
+    hikari:
+      pool-name: CustomerServicePool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      keepalive-time: 300000
+      auto-commit: true
+      connection-test-query: SELECT 1 FROM DUAL
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          fetch_size: 50
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
+
+server:
+  port: 8081
+  shutdown: graceful
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.trendy.customer: DEBUG
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: OFF
+    com.zaxxer.hikari: INFO
