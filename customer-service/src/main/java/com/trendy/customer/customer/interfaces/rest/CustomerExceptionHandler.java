@@ -1,6 +1,7 @@
 package com.trendy.customer.customer.interfaces.rest;
 
 import com.trendy.customer.common.api.ApiError;
+import com.trendy.customer.customer.application.usecase.CustomerNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -74,6 +76,13 @@ public class CustomerExceptionHandler {
         log.error("Unexpected customer service error. traceId={}", traceId, ex);
         return response(HttpStatus.INTERNAL_SERVER_ERROR,
                 "An unexpected error occurred. Contact support with the trace ID.", request, traceId);
+    }
+
+    @ExceptionHandler(CustomerNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleCustomerNotFound(
+            CustomerNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", ex.getMessage()));
     }
 
     private String formatFieldError(FieldError error) {
