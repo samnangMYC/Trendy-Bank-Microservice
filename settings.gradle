@@ -1,0 +1,5 @@
+rootProject.name = 'trendy-bank-microservice'
+
+include 'config-server'
+include 'customer-service'
+include 'account-service'

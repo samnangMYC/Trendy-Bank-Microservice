@@ -2,7 +2,8 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Trendy-Bank-Microservice.iml" filepath="$PROJECT_DIR$/.idea/Trendy-Bank-Microservice.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/account-service/trendy-bank-microservice.account-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/account-service/trendy-bank-microservice.account-service.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/customer-service/trendy-bank-microservice.customer-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/customer-service/trendy-bank-microservice.customer-service.main.iml" />
     </modules>
   </component>
 </project>
