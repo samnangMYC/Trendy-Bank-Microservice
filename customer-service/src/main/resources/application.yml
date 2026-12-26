@@ -44,6 +44,11 @@ server:
     include-binding-errors: never
     include-stacktrace: never
 
+springdoc:
+  # Error responses are documented by OpenApiConfig, not derived from the exception handler
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
 management:
   endpoints:
     web:

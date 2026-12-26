@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Gradle Imported" enabled="true">
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.projectlombok/lombok/1.18.48/6858f13541bab505384f07053c5a7b539bbfd3e3/lombok-1.18.48.jar" />
+        </processorPath>
+        <module name="trendy-bank-microservice.customer-service.main" />
+        <module name="trendy-bank-microservice.account-service.test" />
+        <module name="trendy-bank-microservice.account-service.main" />
+        <module name="trendy-bank-microservice.customer-service.test" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="config-server" options="-parameters" />
+      <module name="config-server.main" options="-parameters" />
+      <module name="config-server.test" options="-parameters" />
+      <module name="trendy-bank-microservice.account-service" options="-parameters" />
+      <module name="trendy-bank-microservice.account-service.main" options="-parameters" />
+      <module name="trendy-bank-microservice.account-service.test" options="-parameters" />
+      <module name="trendy-bank-microservice.config-server" options="-parameters" />
+      <module name="trendy-bank-microservice.config-server.main" options="-parameters" />
+      <module name="trendy-bank-microservice.config-server.test" options="-parameters" />
+      <module name="trendy-bank-microservice.customer-service" options="-parameters" />
+      <module name="trendy-bank-microservice.customer-service.main" options="-parameters" />
+      <module name="trendy-bank-microservice.customer-service.test" options="-parameters" />
+    </option>
+  </component>
+</project>

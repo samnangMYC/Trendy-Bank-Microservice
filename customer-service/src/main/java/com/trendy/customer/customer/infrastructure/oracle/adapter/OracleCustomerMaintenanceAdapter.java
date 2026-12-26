@@ -1,14 +1,19 @@
 package com.trendy.customer.customer.infrastructure.oracle.adapter;
 
 import com.trendy.customer.customer.application.dto.CreateCustomerCommand;
+import com.trendy.customer.customer.application.dto.CreateCustomerCommand.CorporateDetails;
+import com.trendy.customer.customer.application.dto.CreateCustomerCommand.PersonalDetails;
+import com.trendy.customer.customer.application.dto.CreateCustomerCommand.ProfessionalDetails;
 import com.trendy.customer.customer.application.port.out.CustomerMaintenancePort;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.function.Function;
 
 @Repository
 public class OracleCustomerMaintenanceAdapter implements CustomerMaintenancePort {
@@ -22,10 +27,6 @@ public class OracleCustomerMaintenanceAdapter implements CustomerMaintenancePort
 
     @Override
     public void createCustomer(CreateCustomerCommand c) {
-        CreateCustomerCommand.PersonalDetails p = c.personal();
-        CreateCustomerCommand.ProfessionalDetails w = c.professional();
-        CreateCustomerCommand.CorporateDetails co = c.corporate();
-
         MapSqlParameterSource params = new MapSqlParameterSource()
                 // STTM_CUSTOMER
                 .addValue("P_CUSTOMER_NO", c.customerNo())
@@ -51,59 +52,72 @@ public class OracleCustomerMaintenanceAdapter implements CustomerMaintenancePort
                 .addValue("P_KYC_DETAILS", c.kycDetails())
                 .addValue("P_KYC_REF_NO", c.kycRefNo())
                 .addValue("P_UNIQUE_ID_NAME", c.uniqueIdName())
-                .addValue("P_UNIQUE_ID_VALUE", c.uniqueIdValue())
+                .addValue("P_UNIQUE_ID_VALUE", c.uniqueIdValue());
 
-                // STTM_CUST_PERSONAL
-                .addValue("P_FIRST_NAME", p == null ? null : p.firstName())
-                .addValue("P_MIDDLE_NAME", p == null ? null : p.middleName())
-                .addValue("P_LAST_NAME", p == null ? null : p.lastName())
-                .addValue("P_SEX", p == null ? null : p.sex())
-                .addValue("P_DATE_OF_BIRTH", p == null ? null : sqlDate(p.dateOfBirth()))
-                .addValue("P_PLACE_OF_BIRTH", p == null ? null : p.placeOfBirth())
-                .addValue("P_BIRTH_COUNTRY", p == null ? null : p.birthCountry())
-                .addValue("P_PASSPORT_NO", p == null ? null : p.passportNo())
-                .addValue("P_PPT_ISS_DATE", p == null ? null : sqlDate(p.pptIssDate()))
-                .addValue("P_PPT_EXP_DATE", p == null ? null : sqlDate(p.pptExpDate()))
-                .addValue("P_NATIONAL_ID", p == null ? null : p.nationalId())
-                .addValue("P_MARITAL_STATUS", p == null ? null : p.maritalStatus())
-                .addValue("P_EMAIL", p == null ? null : p.email())
-                .addValue("P_MOBILE_NUMBER", p == null ? null : p.mobileNumber())
-                .addValue("P_MOB_ISD_NO", p == null ? null : p.mobIsdNo())
+        // STTM_CUST_PERSONAL
+        new OptionalGroup<>(params, c.personal())
+                .add("P_FIRST_NAME", PersonalDetails::firstName)
+                .add("P_MIDDLE_NAME", PersonalDetails::middleName)
+                .add("P_LAST_NAME", PersonalDetails::lastName)
+                .add("P_SEX", PersonalDetails::sex)
+                .add("P_DATE_OF_BIRTH", PersonalDetails::dateOfBirth)
+                .add("P_PLACE_OF_BIRTH", PersonalDetails::placeOfBirth)
+                .add("P_BIRTH_COUNTRY", PersonalDetails::birthCountry)
+                .add("P_PASSPORT_NO", PersonalDetails::passportNo)
+                .add("P_PPT_ISS_DATE", PersonalDetails::pptIssDate)
+                .add("P_PPT_EXP_DATE", PersonalDetails::pptExpDate)
+                .add("P_NATIONAL_ID", PersonalDetails::nationalId)
+                .add("P_MARITAL_STATUS", PersonalDetails::maritalStatus)
+                .add("P_EMAIL", PersonalDetails::email)
+                .add("P_MOBILE_NUMBER", PersonalDetails::mobileNumber)
+                .add("P_MOB_ISD_NO", PersonalDetails::mobIsdNo);
 
-                // STTM_CUST_PROFESSIONAL
-                .addValue("P_EMPLOYER", w == null ? null : w.employer())
-                .addValue("P_EMPLOYMENT_STATUS", w == null ? null : w.employmentStatus())
-                .addValue("P_EMPLOYMENT_TENURE", w == null ? null : w.employmentTenure())
-                .addValue("P_DESIGNATION", w == null ? null : w.designation())
-                .addValue("P_PREV_EMPLOYER", w == null ? null : w.prevEmployer())
-                .addValue("P_PREV_DESIGNATION", w == null ? null : w.prevDesignation())
-                .addValue("P_SALARY", w == null ? null : w.salary())
-                .addValue("P_SALARY_FREQ", w == null ? null : w.salaryFreq())
-                .addValue("P_CCY_PERS_INCEXP", w == null ? null : w.ccyPersIncexp())
+        // STTM_CUST_PROFESSIONAL
+        new OptionalGroup<>(params, c.professional())
+                .add("P_EMPLOYER", ProfessionalDetails::employer)
+                .add("P_EMPLOYMENT_STATUS", ProfessionalDetails::employmentStatus)
+                .add("P_EMPLOYMENT_TENURE", ProfessionalDetails::employmentTenure)
+                .add("P_DESIGNATION", ProfessionalDetails::designation)
+                .add("P_PREV_EMPLOYER", ProfessionalDetails::prevEmployer)
+                .add("P_PREV_DESIGNATION", ProfessionalDetails::prevDesignation)
+                .add("P_SALARY", ProfessionalDetails::salary)
+                .add("P_SALARY_FREQ", ProfessionalDetails::salaryFreq)
+                .add("P_CCY_PERS_INCEXP", ProfessionalDetails::ccyPersIncexp);
 
-                // STTM_CUST_CORPORATE
-                .addValue("P_COMPANY_TYPE", co == null ? null : co.companyType())
-                .addValue("P_BUSINESS_NATURE", co == null ? null : co.businessNature())
-                .addValue("P_GROUP_NAME", co == null ? null : co.groupName())
-                .addValue("P_EMPLOYEE_NUMBER", co == null ? null : co.employeeNumber())
-                .addValue("P_ANNUAL_TURNOVER", co == null ? null : co.annualTurnover())
-                .addValue("P_PARENT_CMPNY_COUNTRY", co == null ? null : co.parentCmpnyCountry())
-                .addValue("P_OTHR_COMPANY_TYPE", co == null ? null : co.othrCompanyType())
-                .addValue("P_INCORPORATION_NO", co == null ? null : co.incorporationNo())
-                .addValue("P_INCORPORATION_DATE", co == null ? null : sqlDate(co.incorporationDate()))
-                .addValue("P_INCORPORATION_COUNTRY", co == null ? null : co.incorporationCountry())
-                .addValue("P_REGISTERED_ADDRESS1", co == null ? null : co.registeredAddress1())
-                .addValue("P_REGISTERED_ADDRESS2", co == null ? null : co.registeredAddress2())
-                .addValue("P_REGISTERED_ADDRESS3", co == null ? null : co.registeredAddress3())
-                .addValue("P_REGISTERED_ADDRESS4", co == null ? null : co.registeredAddress4())
-                .addValue("P_KYC_COMMENTS", co == null ? null : co.kycComments())
-                .addValue("P_KYC_NXT_REVIEW_DATE", co == null ? null : sqlDate(co.kycNxtReviewDate()));
+        // STTM_CUST_CORPORATE
+        new OptionalGroup<>(params, c.corporate())
+                .add("P_COMPANY_TYPE", CorporateDetails::companyType)
+                .add("P_BUSINESS_NATURE", CorporateDetails::businessNature)
+                .add("P_GROUP_NAME", CorporateDetails::groupName)
+                .add("P_EMPLOYEE_NUMBER", CorporateDetails::employeeNumber)
+                .add("P_ANNUAL_TURNOVER", CorporateDetails::annualTurnover)
+                .add("P_PARENT_CMPNY_COUNTRY", CorporateDetails::parentCmpnyCountry)
+                .add("P_OTHR_COMPANY_TYPE", CorporateDetails::othrCompanyType)
+                .add("P_INCORPORATION_NO", CorporateDetails::incorporationNo)
+                .add("P_INCORPORATION_DATE", CorporateDetails::incorporationDate)
+                .add("P_INCORPORATION_COUNTRY", CorporateDetails::incorporationCountry)
+                .add("P_REGISTERED_ADDRESS1", CorporateDetails::registeredAddress1)
+                .add("P_REGISTERED_ADDRESS2", CorporateDetails::registeredAddress2)
+                .add("P_REGISTERED_ADDRESS3", CorporateDetails::registeredAddress3)
+                .add("P_REGISTERED_ADDRESS4", CorporateDetails::registeredAddress4)
+                .add("P_KYC_COMMENTS", CorporateDetails::kycComments)
+                .add("P_KYC_NXT_REVIEW_DATE", CorporateDetails::kycNxtReviewDate);
 
         // CREATE_CUSTOMER has no OUT parameters in the signature supplied.
-        createCustomerProcedure.execute(params);
+        try {
+            createCustomerProcedure.execute(params);
+        } catch (DataAccessException ex) {
+            throw OracleErrorTranslator.translate(ex);
+        }
     }
 
-    private static Date sqlDate(LocalDate value) {
-        return value == null ? null : Date.valueOf(value);
+    /** Adds a group's values, or null for each of them if the group was not sent. */
+    private record OptionalGroup<T>(MapSqlParameterSource params, T group) {
+
+        OptionalGroup<T> add(String name, Function<T, Object> getter) {
+            Object value = group == null ? null : getter.apply(group);
+            params.addValue(name, value instanceof LocalDate date ? Date.valueOf(date) : value);
+            return this;
+        }
     }
 }

@@ -1,0 +1,62 @@
+2026-12-26T12:20:03.777+07:00  WARN 7628 --- [account-service] [AccountServicePool:housekeeper] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Thread starvation or clock leap detected (housekeeper delta=12h6m32s154ms396µs800ns).
+2026-12-26T14:30:03.192+07:00  WARN 7628 --- [account-service] [AccountServicePool:housekeeper] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Thread starvation or clock leap detected (housekeeper delta=39m30s846ms454µs100ns).
+2026-12-26T15:56:02.049+07:00  WARN 7628 --- [account-service] [AccountServicePool:housekeeper] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Thread starvation or clock leap detected (housekeeper delta=41m918ms507µs800ns).
+2026-12-26T16:57:58.978+07:00  WARN 7628 --- [account-service] [RMI TCP Accept-0] sun.rmi.transport.tcp                    : RMI TCP Accept-0: accept loop for ServerSocket[addr=0.0.0.0/0.0.0.0,localport=64232] throws
+
+java.io.IOException: The server sockets created using the LocalRMIServerSocketFactory only accept connections from clients running on the host where the RMI remote objects have been exported.
+	at jdk.management.agent/sun.management.jmxremote.LocalRMIServerSocketFactory$1.accept(LocalRMIServerSocketFactory.java:114) ~[na:na]
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$AcceptLoop.executeAcceptLoop(TCPTransport.java:424) ~[na:na]
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$AcceptLoop.run(TCPTransport.java:388) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+
+2026-12-26T16:58:02.702+07:00  WARN 7628 --- [account-service] [AccountServicePool:housekeeper] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Thread starvation or clock leap detected (housekeeper delta=47m5s538ms497µs600ns).
+2026-12-26T16:59:45.111+07:00  INFO 7628 --- [account-service] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-26T16:59:45.128+07:00  INFO 7628 --- [account-service] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-26T16:59:45.149+07:00  INFO 7628 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown initiated...
+2026-12-26T16:59:45.157+07:00  INFO 7628 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown completed.
+2026-12-26T17:00:51.839+07:00  INFO 5620 --- [account-service] [main] c.t.account.AccountServiceApplication    : Starting AccountServiceApplication using Java 21.0.2 with PID 5620 (C:\Trendy-Bank-Microservice\account-service\build\classes\java\main started by samna in C:\Trendy-Bank-Microservice)
+2026-12-26T17:00:51.845+07:00 DEBUG 5620 --- [account-service] [main] c.t.account.AccountServiceApplication    : Running with Spring Boot v4.2.1, Spring v7.1.1
+2026-12-26T17:00:51.845+07:00  INFO 5620 --- [account-service] [main] c.t.account.AccountServiceApplication    : The following 1 profile is active: "dev"
+2026-12-26T17:00:53.771+07:00  INFO 5620 --- [account-service] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8082 (http)
+2026-12-26T17:00:53.794+07:00  INFO 5620 --- [account-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-26T17:00:53.794+07:00  INFO 5620 --- [account-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-26T17:00:53.889+07:00  INFO 5620 --- [account-service] [main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1994 ms
+2026-12-26T17:00:54.215+07:00  INFO 5620 --- [account-service] [main] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Starting...
+2026-12-26T17:00:54.896+07:00  INFO 5620 --- [account-service] [main] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Added connection oracle.jdbc.driver.T4CConnection@39449465
+2026-12-26T17:00:54.899+07:00  INFO 5620 --- [account-service] [main] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Start completed.
+2026-12-26T17:00:56.167+07:00  INFO 5620 --- [account-service] [main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 3 endpoints beneath base path '/actuator'
+2026-12-26T17:00:56.267+07:00  INFO 5620 --- [account-service] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8082 (http) with context path '/'
+2026-12-26T17:00:56.281+07:00  INFO 5620 --- [account-service] [main] c.t.account.AccountServiceApplication    : Started AccountServiceApplication in 4.974 seconds (process running for 5.588)
+2026-12-26T17:00:56.288+07:00  WARN 5620 --- [account-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-26T17:00:56.289+07:00  WARN 5620 --- [account-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-26T17:00:56.829+07:00  INFO 5620 --- [account-service] [RMI TCP Connection(4)-172.20.10.2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-26T17:00:56.829+07:00  INFO 5620 --- [account-service] [RMI TCP Connection(4)-172.20.10.2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-26T17:00:56.831+07:00  INFO 5620 --- [account-service] [RMI TCP Connection(4)-172.20.10.2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-26T17:01:32.597+07:00  INFO 5620 --- [account-service] [http-nio-8082-exec-3] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 558 ms
+2026-12-26T17:18:34.864+07:00  INFO 5620 --- [account-service] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-26T17:18:34.880+07:00  INFO 5620 --- [account-service] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-26T17:18:34.885+07:00  INFO 5620 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown initiated...
+2026-12-26T17:18:34.894+07:00  INFO 5620 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown completed.
+2026-12-26T17:19:56.328+07:00  INFO 18876 --- [account-service] [main] c.t.account.AccountServiceApplication    : Starting AccountServiceApplication using Java 21.0.2 with PID 18876 (C:\Trendy-Bank-Microservice\account-service\build\classes\java\main started by samna in C:\Trendy-Bank-Microservice)
+2026-12-26T17:19:56.330+07:00 DEBUG 18876 --- [account-service] [main] c.t.account.AccountServiceApplication    : Running with Spring Boot v4.2.1, Spring v7.1.1
+2026-12-26T17:19:56.331+07:00  INFO 18876 --- [account-service] [main] c.t.account.AccountServiceApplication    : The following 1 profile is active: "dev"
+2026-12-26T17:19:57.445+07:00  INFO 18876 --- [account-service] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8082 (http)
+2026-12-26T17:19:57.461+07:00  INFO 18876 --- [account-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-26T17:19:57.461+07:00  INFO 18876 --- [account-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-26T17:19:57.508+07:00  INFO 18876 --- [account-service] [main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1147 ms
+2026-12-26T17:19:57.689+07:00  INFO 18876 --- [account-service] [main] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Starting...
+2026-12-26T17:19:58.072+07:00  INFO 18876 --- [account-service] [main] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Added connection oracle.jdbc.driver.T4CConnection@39449465
+2026-12-26T17:19:58.074+07:00  INFO 18876 --- [account-service] [main] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Start completed.
+2026-12-26T17:19:58.775+07:00  INFO 18876 --- [account-service] [main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 3 endpoints beneath base path '/actuator'
+2026-12-26T17:19:58.822+07:00  INFO 18876 --- [account-service] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8082 (http) with context path '/'
+2026-12-26T17:19:58.827+07:00  INFO 18876 --- [account-service] [main] c.t.account.AccountServiceApplication    : Started AccountServiceApplication in 2.967 seconds (process running for 3.64)
+2026-12-26T17:19:58.831+07:00  WARN 18876 --- [account-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-26T17:19:58.832+07:00  WARN 18876 --- [account-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-26T17:19:59.078+07:00  INFO 18876 --- [account-service] [RMI TCP Connection(2)-172.20.10.2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-26T17:19:59.078+07:00  INFO 18876 --- [account-service] [RMI TCP Connection(2)-172.20.10.2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-26T17:19:59.079+07:00  INFO 18876 --- [account-service] [RMI TCP Connection(2)-172.20.10.2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-26T18:18:08.525+07:00  WARN 18876 --- [account-service] [AccountServicePool:housekeeper] com.zaxxer.hikari.pool.HikariPool        : AccountServicePool - Thread starvation or clock leap detected (housekeeper delta=19m14s796ms229µs100ns).
+2026-12-26T18:32:12.689+07:00  INFO 18876 --- [account-service] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-26T18:32:12.745+07:00  INFO 18876 --- [account-service] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-26T18:32:12.795+07:00  INFO 18876 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown initiated...
+2026-12-26T18:32:12.845+07:00  INFO 18876 --- [account-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : AccountServicePool - Shutdown completed.

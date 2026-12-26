@@ -1,23 +1,19 @@
 package com.trendy.customer.customer.application.dto;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Input model for CUS-001. The nested records keep personal, professional,
+ * Registers a customer (CUS-001). The nested records keep personal, professional,
  * and corporate fields grouped while preserving the package's full parameter list.
  */
 public record CreateCustomerCommand(
-        @NotBlank String customerNo,
-        @NotBlank String customerType,
+        String customerNo,
+        String customerType,
         String customerCategory,
-        @NotBlank String customerName1,
+        String customerName1,
         String shortName,
-        @NotBlank String localBranch,
+        String localBranch,
         String customerName2,
         String fullName,
         String shortName2,
@@ -36,9 +32,9 @@ public record CreateCustomerCommand(
         String kycRefNo,
         String uniqueIdName,
         String uniqueIdValue,
-        @Valid PersonalDetails personal,
-        @Valid ProfessionalDetails professional,
-        @Valid CorporateDetails corporate
+        PersonalDetails personal,
+        ProfessionalDetails professional,
+        CorporateDetails corporate
 ) {
     public record PersonalDetails(
             String firstName,
@@ -53,7 +49,7 @@ public record CreateCustomerCommand(
             LocalDate pptExpDate,
             String nationalId,
             String maritalStatus,
-            @Email String email,
+            String email,
             String mobileNumber,
             String mobIsdNo
     ) { }

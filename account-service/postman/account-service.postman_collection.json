@@ -1,0 +1,3246 @@
+{
+  "info": {
+    "name": "Trendy Bank - Account Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "All endpoints of the Account Service (ACC-001 to ACC-009). No authentication is needed.\n\nCheck the collection variables first. The requests that write to the database are Create account and the folder Status actions and closure."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8082",
+      "description": "Account service address"
+    },
+    {
+      "key": "accountNo",
+      "value": "000000000000010004",
+      "description": "Existing account used by the requests"
+    },
+    {
+      "key": "customerNo",
+      "value": "000000101",
+      "description": "Existing customer"
+    },
+    {
+      "key": "branchCode",
+      "value": "001",
+      "description": "Branch of the account"
+    },
+    {
+      "key": "accountClass",
+      "value": "CIRD01",
+      "description": "Existing account class"
+    },
+    {
+      "key": "makerId",
+      "value": "LABMAKER",
+      "description": "User submitting the request; must be active in SMTB_USER"
+    },
+    {
+      "key": "offsetAccountNo",
+      "value": "",
+      "description": "Receives the balance on closure: another open account of the same customer and currency"
+    },
+    {
+      "key": "newAccountNo",
+      "value": "",
+      "description": "Set automatically by Create account"
+    },
+    {
+      "key": "requestRefNo",
+      "value": "",
+      "description": "Set automatically by status actions and closure"
+    }
+  ],
+  "item": [
+    {
+      "name": "Accounts",
+      "item": [
+        {
+          "name": "ACC-001 Create account (writes data)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new 18-digit account number each time, so the request can be repeated",
+                  "pm.collectionVariables.set('newAccountNo', String(Date.now()).padStart(18, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('accountNo is correct', () => pm.expect(body.accountNo).to.eql(pm.variables.get('newAccountNo')));",
+                  "pm.test('status is correct', () => pm.expect(body.status).to.eql('PENDING_AUTHORIZATION'));",
+                  "pm.test('Has a Location header', () => pm.expect(pm.response.headers.get('Location')).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "description": "Creates an account that waits for authorization.\n\nRequired: acGlNo (the account number), customerNo, branchCode, accountClass, currency, accountDesc.\n\njointAcIndicator: S, J or T. Facilities: Y or N. acStmtDay: 1 to 31. acOpenDate: yyyy-MM-dd or null.\n\nErrors: 400 VALIDATION_ERROR, 400 INVALID_REQUEST_BODY, 422 BUSINESS_RULE_VIOLATION, 502 CORE_BANKING_ERROR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acGlNo\": \"{{newAccountNo}}\",\n  \"customerNo\": \"{{customerNo}}\",\n  \"branchCode\": \"{{branchCode}}\",\n  \"accountClass\": \"{{accountClass}}\",\n  \"currency\": \"KHR\",\n  \"accountDesc\": \"POSTMAN TEST ACCOUNT\",\n  \"customerName\": \"DARA SOK\",\n  \"jointAcIndicator\": \"S\",\n  \"acOpenDate\": null,\n  \"acStmtDay\": 1,\n  \"acStmtCycle\": \"M\",\n  \"acStmtType\": \"S\",\n  \"chequeBookFacility\": \"N\",\n  \"atmFacility\": \"N\",\n  \"passbookFacility\": \"N\",\n  \"offlineLimit\": 0,\n  \"minReqdBal\": 0,\n  \"accountType\": \"S\",\n  \"media\": \"MOBILE\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-002 Search accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has a page of accounts', () => pm.expect(body.content).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Starts at 0"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "1 to 100"
+                },
+                {
+                  "key": "search",
+                  "value": "dara",
+                  "description": "Part of the account number, description, customer number or name",
+                  "disabled": true
+                },
+                {
+                  "key": "customerNo",
+                  "value": "{{customerNo}}",
+                  "description": "1 to 9 digits",
+                  "disabled": true
+                },
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "disabled": true
+                },
+                {
+                  "key": "accountClass",
+                  "value": "{{accountClass}}",
+                  "disabled": true
+                },
+                {
+                  "key": "currency",
+                  "value": "KHR",
+                  "description": "3-letter code",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "description": "ACTIVE, PENDING_AUTHORIZATION, DORMANT, BLOCKED, FROZEN or CLOSED",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every filter is optional. Tick the ones you need in the Params tab."
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts?page=0&size=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "description": "Starts at 0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20",
+                      "description": "1 to 100"
+                    },
+                    {
+                      "key": "search",
+                      "value": "dara",
+                      "description": "Part of the account number, description, customer number or name",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customerNo",
+                      "value": "{{customerNo}}",
+                      "description": "1 to 9 digits",
+                      "disabled": true
+                    },
+                    {
+                      "key": "branchCode",
+                      "value": "{{branchCode}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "accountClass",
+                      "value": "{{accountClass}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "currency",
+                      "value": "KHR",
+                      "description": "3-letter code",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "ACTIVE",
+                      "description": "ACTIVE, PENDING_AUTHORIZATION, DORMANT, BLOCKED, FROZEN or CLOSED",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Every filter is optional. Tick the ones you need in the Params tab."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": [\n    {\n      \"accountNo\": \"000000000000010004\",\n      \"customerNo\": \"000000101\",\n      \"customerName\": \"DARA SOK\",\n      \"branchCode\": \"001\",\n      \"branchName\": \"Phnom Penh Head Office\",\n      \"accountClass\": \"CIRD01\",\n      \"accountClassDesc\": \"Instant Account - KHR\",\n      \"currency\": \"KHR\",\n      \"accountDesc\": \"DARA SOK - INSTANT KHR\",\n      \"accountType\": \"S\",\n      \"jointAcIndicator\": \"S\",\n      \"acOpenDate\": \"2026-10-12\",\n      \"status\": \"ACTIVE\"\n    },\n    {\n      \"accountNo\": \"00000000000007777\",\n      \"customerNo\": \"000000201\",\n      \"customerName\": \"MEKONG SAMPLE TRADING CO LTD\",\n      \"branchCode\": \"001\",\n      \"branchName\": \"Phnom Penh Head Office\",\n      \"accountClass\": \"CIRD01\",\n      \"accountClassDesc\": \"Instant Account - KHR\",\n      \"currency\": \"USD\",\n      \"accountDesc\": \"ACCOUNT - INSTANT USD\",\n      \"accountType\": \"S\",\n      \"jointAcIndicator\": \"S\",\n      \"acOpenDate\": \"2026-07-24\",\n      \"status\": \"ACTIVE\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 2,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "ACC-002 Search accounts - all filters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has a page of accounts', () => pm.expect(body.content).to.be.an('array'));",
+                  "pm.test('All are active', () => body.content.forEach(a => pm.expect(a.status).to.eql('ACTIVE')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts?page=0&size=20&search=dara&customerNo={{customerNo}}&branchCode={{branchCode}}&accountClass={{accountClass}}&currency=KHR&status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Starts at 0"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "1 to 100"
+                },
+                {
+                  "key": "search",
+                  "value": "dara"
+                },
+                {
+                  "key": "customerNo",
+                  "value": "{{customerNo}}"
+                },
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}"
+                },
+                {
+                  "key": "accountClass",
+                  "value": "{{accountClass}}"
+                },
+                {
+                  "key": "currency",
+                  "value": "KHR"
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "description": "ACTIVE, PENDING_AUTHORIZATION, DORMANT, BLOCKED, FROZEN or CLOSED"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts?page=0&size=20&search=dara&customerNo={{customerNo}}&branchCode={{branchCode}}&accountClass={{accountClass}}&currency=KHR&status=ACTIVE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "description": "Starts at 0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20",
+                      "description": "1 to 100"
+                    },
+                    {
+                      "key": "search",
+                      "value": "dara"
+                    },
+                    {
+                      "key": "customerNo",
+                      "value": "{{customerNo}}"
+                    },
+                    {
+                      "key": "branchCode",
+                      "value": "{{branchCode}}"
+                    },
+                    {
+                      "key": "accountClass",
+                      "value": "{{accountClass}}"
+                    },
+                    {
+                      "key": "currency",
+                      "value": "KHR"
+                    },
+                    {
+                      "key": "status",
+                      "value": "ACTIVE",
+                      "description": "ACTIVE, PENDING_AUTHORIZATION, DORMANT, BLOCKED, FROZEN or CLOSED"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": [\n    {\n      \"accountNo\": \"000000000000010004\",\n      \"customerNo\": \"000000101\",\n      \"customerName\": \"DARA SOK\",\n      \"branchCode\": \"001\",\n      \"branchName\": \"Phnom Penh Head Office\",\n      \"accountClass\": \"CIRD01\",\n      \"accountClassDesc\": \"Instant Account - KHR\",\n      \"currency\": \"KHR\",\n      \"accountDesc\": \"DARA SOK - INSTANT KHR\",\n      \"accountType\": \"S\",\n      \"jointAcIndicator\": \"S\",\n      \"acOpenDate\": \"2026-10-12\",\n      \"status\": \"ACTIVE\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "ACC-003 Get account details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('accountNo is correct', () => pm.expect(body.accountNo).to.eql(pm.variables.get('accountNo')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Errors: 404 ACCOUNT_NOT_FOUND, 409 BRANCH_CODE_REQUIRED if several branches use the account number."
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{accountNo}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "branchCode",
+                      "value": "{{branchCode}}",
+                      "description": "Needed only if several branches use the account number",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Errors: 404 ACCOUNT_NOT_FOUND, 409 BRANCH_CODE_REQUIRED if several branches use the account number."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"accountNo\": \"000000000000010004\",\n  \"customerNo\": \"000000101\",\n  \"customerName\": \"DARA SOK\",\n  \"branchCode\": \"001\",\n  \"branchName\": \"Phnom Penh Head Office\",\n  \"accountClass\": \"CIRD01\",\n  \"accountClassDesc\": \"Instant Account - KHR\",\n  \"currency\": \"KHR\",\n  \"accountDesc\": \"DARA SOK - INSTANT KHR\",\n  \"accountType\": \"S\",\n  \"altAccountNo\": null,\n  \"iban\": null,\n  \"jointAcIndicator\": \"S\",\n  \"acOpenDate\": \"2026-10-12\",\n  \"acStmtDay\": 1,\n  \"acStmtCycle\": \"M\",\n  \"acStmtType\": \"S\",\n  \"media\": \"MOBILE\",\n  \"chequeBookFacility\": \"N\",\n  \"atmFacility\": \"N\",\n  \"passbookFacility\": \"N\",\n  \"offlineLimit\": 0,\n  \"minReqdBal\": 0,\n  \"noDebit\": \"N\",\n  \"noCredit\": \"N\",\n  \"stopPayment\": \"N\",\n  \"blocked\": \"N\",\n  \"frozen\": \"N\",\n  \"dormant\": \"N\",\n  \"dormancyDate\": null,\n  \"makerId\": \"LABMAKER\",\n  \"checkerId\": \"LABCHECKER\",\n  \"status\": \"ACTIVE\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ACC-005 Get account balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('accountNo is correct', () => pm.expect(body.accountNo).to.eql(pm.variables.get('accountNo')));",
+                  "pm.test('Has balances', () => pm.expect(body).to.include.keys('currentBalance', 'availableBalance'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "balance"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Balances are in the account currency."
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{accountNo}}",
+                    "balance"
+                  ],
+                  "query": [
+                    {
+                      "key": "branchCode",
+                      "value": "{{branchCode}}",
+                      "description": "Needed only if several branches use the account number",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Balances are in the account currency."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"accountNo\": \"000000000000010004\",\n  \"branchCode\": \"001\",\n  \"customerNo\": \"000000101\",\n  \"currency\": \"KHR\",\n  \"openingBalance\": 100000,\n  \"currentBalance\": 250000,\n  \"availableBalance\": 250000,\n  \"blockedAmount\": 0,\n  \"uncollectedAmount\": 0,\n  \"unauthorizedDebit\": 0,\n  \"unauthorizedCredit\": 0,\n  \"todayDebitTurnover\": 25000,\n  \"todayCreditTurnover\": 175000,\n  \"minRequiredBalance\": 0,\n  \"status\": \"ACTIVE\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "ACC-004 Get customer accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has a page of accounts', () => pm.expect(body.content).to.be.an('array'));",
+                  "pm.test('Only this customer', () => body.content.forEach(a => pm.expect(a.customerNo).to.eql(pm.variables.get('customerNo'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/{{customerNo}}/accounts?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "{{customerNo}}",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Starts at 0"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "1 to 100"
+                }
+              ]
+            },
+            "description": "A customer without accounts gets an empty page. An unknown customer gets 404."
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/customers/{{customerNo}}/accounts?page=0&size=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "customers",
+                    "{{customerNo}}",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "description": "Starts at 0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20",
+                      "description": "1 to 100"
+                    }
+                  ]
+                },
+                "description": "A customer without accounts gets an empty page. An unknown customer gets 404."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": [\n    {\n      \"accountNo\": \"000000000000010004\",\n      \"customerNo\": \"000000101\",\n      \"customerName\": \"DARA SOK\",\n      \"branchCode\": \"001\",\n      \"branchName\": \"Phnom Penh Head Office\",\n      \"accountClass\": \"CIRD01\",\n      \"accountClassDesc\": \"Instant Account - KHR\",\n      \"currency\": \"KHR\",\n      \"accountDesc\": \"DARA SOK - INSTANT KHR\",\n      \"accountType\": \"S\",\n      \"jointAcIndicator\": \"S\",\n      \"acOpenDate\": \"2026-10-12\",\n      \"status\": \"ACTIVE\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Account classes",
+      "item": [
+        {
+          "name": "ACC-008 List account classes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Is a list', () => pm.expect(body).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-classes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-classes"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account-classes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account-classes"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"classCode\": \"CIRD01\",\n    \"description\": \"Instant Account - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"S\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 1,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"N\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"CIRD02\",\n    \"description\": \"Instant Account - USD\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"S\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 1,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"PRE001\",\n    \"description\": \"Premium Savings - USD\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 365,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 1,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"PRE002\",\n    \"description\": \"Premium Savings - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 365,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 1,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"SAL001\",\n    \"description\": \"Payroll Savings - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 1,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"SME001\",\n    \"description\": \"SME Business Savings - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 15,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"SME002\",\n    \"description\": \"SME Business Savings - USD\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 15,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"SVB001\",\n    \"description\": \"Standard Savings - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 5,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"Y\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"SVB002\",\n    \"description\": \"Standard Savings - USD\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"D\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 5,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"N\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  },\n  {\n    \"classCode\": \"YTH001\",\n    \"description\": \"Youth Savings - KHR\",\n    \"classType\": \"S\",\n    \"dormancyDays\": 180,\n    \"statementType\": \"S\",\n    \"statementCycle\": \"M\",\n    \"statementDay\": 25,\n    \"limitCheckRequired\": \"Y\",\n    \"overdraftFacility\": \"N\",\n    \"interestIncluded\": \"Y\",\n    \"passbookFacility\": \"Y\",\n    \"chequeBookFacility\": \"N\",\n    \"atmFacility\": \"Y\",\n    \"status\": \"ACTIVE\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "ACC-009 Get account class",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('classCode is correct', () => pm.expect(body.classCode).to.eql(pm.variables.get('accountClass')));",
+                  "pm.test('Has currencies', () => pm.expect(body.currencies).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-classes/{{accountClass}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-classes",
+                "{{accountClass}}"
+              ]
+            },
+            "description": "Includes the limits per currency. The code can be upper or lower case."
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account-classes/{{accountClass}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account-classes",
+                    "{{accountClass}}"
+                  ]
+                },
+                "description": "Includes the limits per currency. The code can be upper or lower case."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"classCode\": \"CIRD01\",\n  \"description\": \"Instant Account - KHR\",\n  \"classType\": \"S\",\n  \"dormancyDays\": 180,\n  \"statementType\": \"S\",\n  \"statementCycle\": \"M\",\n  \"statementDay\": 1,\n  \"limitCheckRequired\": \"Y\",\n  \"overdraftFacility\": \"N\",\n  \"interestIncluded\": \"Y\",\n  \"passbookFacility\": \"N\",\n  \"chequeBookFacility\": \"N\",\n  \"atmFacility\": \"N\",\n  \"status\": \"ACTIVE\",\n  \"currencies\": [\n    {\n      \"currency\": \"KHR\",\n      \"minBalance\": 0,\n      \"minOpeningBalance\": 0,\n      \"openingCharges\": 0,\n      \"atmCashLimit\": 0,\n      \"atmTransactionLimit\": 0\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Status actions and closure (writes data)",
+      "description": "202 means the request is stored; the account changes only after another user authorizes it. There is no REST endpoint for that step: it is PKG_ACCOUNT_SERVICING.AUTHORIZE_REQUEST or REJECT_REQUEST in the database.\n\nAn account can have only one waiting request, so the next one returns 409 REQUEST_ALREADY_PENDING.\n\nOther errors: 404 ACCOUNT_NOT_FOUND, 409 STATUS_ALREADY_SET, and 422 for ACCOUNT_CLOSED, ACCOUNT_NOT_AUTHORIZED, RESTRICTION_HELD, ACCOUNT_FROZEN_OR_BLOCKED, ACCOUNT_OVERDRAWN, UNCLEARED_AMOUNTS, USER_NOT_ACTIVE, INVALID_OFFSET_ACCOUNT and INTEREST_PENDING.",
+      "item": [
+        {
+          "name": "ACC-006 Block account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is BLOCK', () => pm.expect(body.action).to.eql('BLOCK'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"BLOCK\",\n  \"reason\": \"Postman test: block account\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Unblock account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is UNBLOCK', () => pm.expect(body.action).to.eql('UNBLOCK'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"UNBLOCK\",\n  \"reason\": \"Postman test: unblock account\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Freeze account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is FREEZE', () => pm.expect(body.action).to.eql('FREEZE'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"FREEZE\",\n  \"reason\": \"Postman test: freeze account\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Unfreeze account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is UNFREEZE', () => pm.expect(body.action).to.eql('UNFREEZE'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"UNFREEZE\",\n  \"reason\": \"Postman test: unfreeze account\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Stop debits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is NO_DEBIT', () => pm.expect(body.action).to.eql('NO_DEBIT'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"NO_DEBIT\",\n  \"reason\": \"Postman test: stop debits\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Allow debits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is ALLOW_DEBIT', () => pm.expect(body.action).to.eql('ALLOW_DEBIT'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"ALLOW_DEBIT\",\n  \"reason\": \"Postman test: allow debits\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Stop credits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is NO_CREDIT', () => pm.expect(body.action).to.eql('NO_CREDIT'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"NO_CREDIT\",\n  \"reason\": \"Postman test: stop credits\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Allow credits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is ALLOW_CREDIT', () => pm.expect(body.action).to.eql('ALLOW_CREDIT'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"ALLOW_CREDIT\",\n  \"reason\": \"Postman test: allow credits\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-006 Reactivate dormant account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is REACTIVATE', () => pm.expect(body.action).to.eql('REACTIVATE'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "status-actions"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"REACTIVATE\",\n  \"reason\": \"Postman test: reactivate dormant account\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-007 Close account - zero balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is CLOSE', () => pm.expect(body.action).to.eql('CLOSE'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/closure",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "closure"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Without an offset account. Returns 422 INVALID_OFFSET_ACCOUNT if the account still has a balance.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman test: customer request\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ACC-007 Close account - pay out balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted (202), or refused by a business rule (409 or 422)', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 422]));",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('requestRefNo', body.requestRefNo);",
+                  "    pm.test('Action is CLOSE', () => pm.expect(body.action).to.eql('CLOSE'));",
+                  "    pm.test('Waits for authorization', () => pm.expect(body.requestStatus).to.eql('PENDING_AUTHORIZATION'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/{{accountNo}}/closure",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "{{accountNo}}",
+                "closure"
+              ],
+              "query": [
+                {
+                  "key": "branchCode",
+                  "value": "{{branchCode}}",
+                  "description": "Needed only if several branches use the account number",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Set the collection variable offsetAccountNo first: another open, authorized account of the same customer in the same currency.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman test: customer request\",\n  \"offsetAccountNo\": \"{{offsetAccountNo}}\",\n  \"offsetBranchCode\": \"{{branchCode}}\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Create account without required fields - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5180404+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"currency: must not be blank; customerNo: must not be blank; accountDesc: must not be blank; acGlNo: must not be blank; branchCode: must not be blank; accountClass: must not be blank\",\n  \"path\": \"/api/v1/accounts\",\n  \"traceId\": \"2f\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create account with broken JSON - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is INVALID_REQUEST_BODY', () => pm.expect(body.error).to.eql('INVALID_REQUEST_BODY'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"customerNo\": ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"customerNo\": ",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5283637+07:00\",\n  \"status\": 400,\n  \"error\": \"INVALID_REQUEST_BODY\",\n  \"message\": \"Request body is missing or contains invalid JSON.\",\n  \"path\": \"/api/v1/accounts\",\n  \"traceId\": \"30\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create account for unknown customer - 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is BUSINESS_RULE_VIOLATION', () => pm.expect(body.error).to.eql('BUSINESS_RULE_VIOLATION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acGlNo\": \"000000000000099999\",\n  \"customerNo\": \"999999999\",\n  \"branchCode\": \"{{branchCode}}\",\n  \"accountClass\": \"{{accountClass}}\",\n  \"currency\": \"KHR\",\n  \"accountDesc\": \"POSTMAN TEST ACCOUNT\",\n  \"customerName\": \"DARA SOK\",\n  \"jointAcIndicator\": \"S\",\n  \"acOpenDate\": null,\n  \"acStmtDay\": 1,\n  \"acStmtCycle\": \"M\",\n  \"acStmtType\": \"S\",\n  \"chequeBookFacility\": \"N\",\n  \"atmFacility\": \"N\",\n  \"passbookFacility\": \"N\",\n  \"offlineLimit\": 0,\n  \"minReqdBal\": 0,\n  \"accountType\": \"S\",\n  \"media\": \"MOBILE\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search with page size over 100 - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts?size=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts?size=101",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "size",
+                      "value": "101"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5404256+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"size: must be less than or equal to 100\",\n  \"path\": \"/api/v1/accounts\",\n  \"traceId\": \"31\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search with invalid status - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts?status=WRONG",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "WRONG"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts?status=WRONG",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "WRONG"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5543061+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"status: Invalid value\",\n  \"path\": \"/api/v1/accounts\",\n  \"traceId\": \"32\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unknown account - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is ACCOUNT_NOT_FOUND', () => pm.expect(body.error).to.eql('ACCOUNT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5657545+07:00\",\n  \"status\": 404,\n  \"error\": \"ACCOUNT_NOT_FOUND\",\n  \"message\": \"Account not found.\",\n  \"path\": \"/api/v1/accounts/NOPE\",\n  \"traceId\": \"33\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Account number too long - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/123456789012345678901",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "123456789012345678901"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/123456789012345678901",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "123456789012345678901"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.571265+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"accountNo: size must be between 0 and 20\",\n  \"path\": \"/api/v1/accounts/123456789012345678901\",\n  \"traceId\": \"34\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Balance of unknown account - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is ACCOUNT_NOT_FOUND', () => pm.expect(body.error).to.eql('ACCOUNT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "balance"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "balance"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5797736+07:00\",\n  \"status\": 404,\n  \"error\": \"ACCOUNT_NOT_FOUND\",\n  \"message\": \"Account not found.\",\n  \"path\": \"/api/v1/accounts/NOPE/balance\",\n  \"traceId\": \"35\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unknown customer - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is CUSTOMER_NOT_FOUND', () => pm.expect(body.error).to.eql('CUSTOMER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/999999999/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "999999999",
+                "accounts"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/customers/999999999/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "customers",
+                    "999999999",
+                    "accounts"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5887273+07:00\",\n  \"status\": 404,\n  \"error\": \"CUSTOMER_NOT_FOUND\",\n  \"message\": \"Customer not found.\",\n  \"path\": \"/api/v1/customers/999999999/accounts\",\n  \"traceId\": \"36\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invalid customer number - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/12A/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "12A",
+                "accounts"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/customers/12A/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "customers",
+                    "12A",
+                    "accounts"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5917774+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"customerNo: Customer number must contain 1 to 9 digits\",\n  \"path\": \"/api/v1/customers/12A/accounts\",\n  \"traceId\": \"37\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Status action on unknown account - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is ACCOUNT_NOT_FOUND', () => pm.expect(body.error).to.eql('ACCOUNT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "status-actions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"BLOCK\",\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "status-actions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"BLOCK\",\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.5999318+07:00\",\n  \"status\": 404,\n  \"error\": \"ACCOUNT_NOT_FOUND\",\n  \"message\": \"Account not found.\",\n  \"path\": \"/api/v1/accounts/NOPE/status-actions\",\n  \"traceId\": \"38\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unsupported status action - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is INVALID_REQUEST_BODY', () => pm.expect(body.error).to.eql('INVALID_REQUEST_BODY'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "status-actions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"EXPLODE\",\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "status-actions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"EXPLODE\",\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.603+07:00\",\n  \"status\": 400,\n  \"error\": \"INVALID_REQUEST_BODY\",\n  \"message\": \"Request body is missing or contains invalid JSON.\",\n  \"path\": \"/api/v1/accounts/NOPE/status-actions\",\n  \"traceId\": \"39\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Status action without reason - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "status-actions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"BLOCK\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/status-actions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "status-actions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"BLOCK\",\n  \"makerId\": \"{{makerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.6070061+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"request: must not be blank\",\n  \"path\": \"/api/v1/accounts/NOPE/status-actions\",\n  \"traceId\": \"3a\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Close unknown account - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is ACCOUNT_NOT_FOUND', () => pm.expect(body.error).to.eql('ACCOUNT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/closure",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "closure"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/closure",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "closure"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Postman test\",\n  \"makerId\": \"{{makerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.6155536+07:00\",\n  \"status\": 404,\n  \"error\": \"ACCOUNT_NOT_FOUND\",\n  \"message\": \"Account not found.\",\n  \"path\": \"/api/v1/accounts/NOPE/closure\",\n  \"traceId\": \"3b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Close account without reason - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/NOPE/closure",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "NOPE",
+                "closure"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"makerId\": \"{{makerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/NOPE/closure",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "NOPE",
+                    "closure"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"makerId\": \"{{makerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.6199036+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"request: must not be blank\",\n  \"path\": \"/api/v1/accounts/NOPE/closure\",\n  \"traceId\": \"3c\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unknown account class - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is ACCOUNT_CLASS_NOT_FOUND', () => pm.expect(body.error).to.eql('ACCOUNT_CLASS_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-classes/NONE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-classes",
+                "NONE"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "404 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account-classes/NONE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account-classes",
+                    "NONE"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.6277144+07:00\",\n  \"status\": 404,\n  \"error\": \"ACCOUNT_CLASS_NOT_FOUND\",\n  \"message\": \"Account class not found.\",\n  \"path\": \"/api/v1/account-classes/NONE\",\n  \"traceId\": \"3d\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Account class code too long - 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Error is VALIDATION_ERROR', () => pm.expect(body.error).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-classes/TOOLONG1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-classes",
+                "TOOLONG1"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account-classes/TOOLONG1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account-classes",
+                    "TOOLONG1"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-12-26T00:08:17.6315304+07:00\",\n  \"status\": 400,\n  \"error\": \"VALIDATION_ERROR\",\n  \"message\": \"classCode: size must be between 0 and 6\",\n  \"path\": \"/api/v1/account-classes/TOOLONG1\",\n  \"traceId\": \"3e\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Health and metrics",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('status is correct', () => pm.expect(body.status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Liveness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('status is correct', () => pm.expect(body.status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/liveness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "liveness"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('status is correct', () => pm.expect(body.status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "readiness"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Metric names",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Memory used",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/jvm.memory.used",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "jvm.memory.used"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
