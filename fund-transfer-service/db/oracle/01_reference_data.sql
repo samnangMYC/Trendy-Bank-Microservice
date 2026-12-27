@@ -15,7 +15,7 @@ EXCEPTION
 END;
 /
 
--- Internal transfer products, one per currency. FTPKS_FTDTRONL_WS picks them by
+-- Internal transfer products, one per currency. FTPKS_FTDTRONL_SERVICES picks them by
 -- PRODUCT_CATEGORY 'IFT' and the account currency.
 MERGE INTO FTTM_PRODUCT T
 USING (

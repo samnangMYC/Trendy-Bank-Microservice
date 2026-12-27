@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Business errors returned by FTPKS_FTDTRONL_WS. Codes missing here (FT-99x and
+ * Business errors returned by GWPKS_FTSERVICE. Codes missing here (FT-99x and
  * product or GL setup faults) are core banking failures, not something the caller can fix.
  */
 public enum TransferError {

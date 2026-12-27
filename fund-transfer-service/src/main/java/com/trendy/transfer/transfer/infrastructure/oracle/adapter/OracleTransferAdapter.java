@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 /**
- * Internal transfers through FTPKS_FTDTRONL_WS. The package and view sources are in db/oracle.
+ * Internal transfers through GWPKS_FTSERVICE. The package and view sources are in db/oracle.
  */
 @Repository
 @RequiredArgsConstructor
@@ -33,13 +33,13 @@ public class OracleTransferAdapter implements TransferPort {
     // In: source ref, debit branch and account, credit branch and account, currency, amount,
     // value date, narrative, maker. Out: contract ref, error code, error text.
     private static final String NEW =
-            "{call FTPKS_FTDTRONL_WS.PR_NEW(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)}";
+            "{call GWPKS_FTSERVICE.PR_NEW(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)}";
 
     // In: contract ref, checker. Out: error code, error text.
-    private static final String AUTHORIZE = "{call FTPKS_FTDTRONL_WS.PR_AUTHORIZE(?, ?, ?, ?)}";
+    private static final String AUTHORIZE = "{call GWPKS_FTSERVICE.PR_AUTHORIZE(?, ?, ?, ?)}";
 
     // In: contract ref, checker, remarks. Out: error code, error text.
-    private static final String REJECT = "{call FTPKS_FTDTRONL_WS.PR_REJECT(?, ?, ?, ?, ?)}";
+    private static final String REJECT = "{call GWPKS_FTSERVICE.PR_REJECT(?, ?, ?, ?, ?)}";
 
     private static final String SELECT = """
             SELECT CONTRACT_REF_NO, SOURCE_REF, PRODUCT_CODE, DR_ACC_BRN, DR_ACCOUNT,
@@ -106,7 +106,7 @@ public class OracleTransferAdapter implements TransferPort {
         try {
             return jdbcTemplate.execute(sql, callback);
         } catch (DataAccessException ex) {
-            throw new CoreBankingIntegrationException("Failed to call FTPKS_FTDTRONL_WS", ex);
+            throw new CoreBankingIntegrationException("Failed to call GWPKS_FTSERVICE", ex);
         }
     }
 
@@ -123,7 +123,7 @@ public class OracleTransferAdapter implements TransferPort {
             throw TransferError.fromCode(code)
                     .<RuntimeException>map(error -> new TransferException(error, message))
                     .orElseGet(() -> new CoreBankingIntegrationException(
-                            "FTPKS_FTDTRONL_WS returned " + code + ": " + message));
+                            "GWPKS_FTSERVICE returned " + code + ": " + message));
         }
     }
 
