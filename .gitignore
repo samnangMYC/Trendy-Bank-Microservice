@@ -1,0 +1,20 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Local policy checks
+.policy-test/
+
+# IDE
+.idea/
+*.iml
+
+# Gradle
+.gradle/
+build/
+!**/src/**/build/
+
+# Logs
+logs/
+*.log
