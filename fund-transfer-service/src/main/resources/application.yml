@@ -1,0 +1,39 @@
+server:
+  port: 8083
+  shutdown: graceful
+
+spring:
+  application:
+    name: fund-transfer-service
+
+  # Optional local settings, never committed. IntelliJ starts in the project root, Gradle in the module.
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1_DEV}
+    username: ${DB_USERNAME:BANKING_DEV}
+    # No default: set DB_PASSWORD in .env or as an environment variable
+    password: "Trendy123"
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      pool-name: FundTransferServicePool
+      minimum-idle: 2
+      maximum-pool-size: 10
+
+springdoc:
+  # Error responses are documented by OpenApiConfig, not derived from the exception handler
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.trendy.transfer: DEBUG

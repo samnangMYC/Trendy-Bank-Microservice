@@ -1,0 +1,93 @@
+server:
+  port: 8082
+  servlet:
+    context-path: /
+  shutdown: graceful
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+
+spring:
+  application:
+    name: account-service
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: always
+
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1_DEV
+    username: BANKING_DEV
+    password: "Trendy123"
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      pool-name: AccountServicePool
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-timeout: 30000
+      validation-timeout: 5000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1 FROM DUAL
+
+springdoc:
+  # Error responses are documented by OpenApiConfig, not derived from the exception handler
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,metrics,prometheus
+
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+
+  health:
+    db:
+      enabled: true
+
+  info:
+    java:
+      enabled: true
+    os:
+      enabled: true
+
+  metrics:
+    tags:
+      application: account-service
+      environment: dev
+
+info:
+  app:
+    name: Account Service
+    description: Account Management Service for Trendy Commercial Bank
+    version: 1.0.0
+
+logging:
+  level:
+    root: INFO
+    com.trendy.account: DEBUG
+    org.springframework.jdbc: INFO
+    org.springframework.web: INFO
+    com.zaxxer.hikari: INFO
+    oracle.jdbc: WARN
+
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+
+  file:
+    name: logs/account-service.log
+    max-size: 20MB
+    max-history: 30
+    total-size-cap: 1GB
