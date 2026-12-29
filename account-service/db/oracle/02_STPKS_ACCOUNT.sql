@@ -1,0 +1,124 @@
+-- The customer account record: reads it for change, changes it and logs the change.
+-- It holds no business rules; the function packages (STPKS_STD...) check those first.
+CREATE OR REPLACE PACKAGE STPKS_ACCOUNT AUTHID DEFINER
+    ACCESSIBLE BY (PACKAGE PKG_ACCOUNT_SERVICING, PACKAGE STPKS_STDSTCHN, PACKAGE STPKS_STDACLOS)
+AS
+
+    -- Locks the row, so concurrent requests and transfers on the account wait.
+    -- Raises -20101 to -20104 if the account is missing, closed or not authorized.
+    FUNCTION FN_LOCK_OPEN (
+        P_BRANCH_CODE  IN VARCHAR2,
+        P_CUST_AC_NO   IN VARCHAR2
+    ) RETURN STTM_CUST_ACCOUNT%ROWTYPE;
+
+    -- Changes one field on the account and its STTB_ACCOUNT copy, and logs it.
+    PROCEDURE PR_CHANGE_FIELD (
+        P_REQUEST  IN CSTM_ACCT_SERVICE_REQ%ROWTYPE,
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_FIELD    IN VARCHAR2,
+        P_OLD      IN VARCHAR2,
+        P_NEW      IN VARCHAR2,
+        P_LOG_CODE IN VARCHAR2,
+        P_CHECKER  IN VARCHAR2
+    );
+
+END STPKS_ACCOUNT;
+/
+CREATE OR REPLACE PACKAGE BODY STPKS_ACCOUNT AS
+
+    FUNCTION FN_LOCK_OPEN (
+        P_BRANCH_CODE  IN VARCHAR2,
+        P_CUST_AC_NO   IN VARCHAR2
+    ) RETURN STTM_CUST_ACCOUNT%ROWTYPE IS
+        L_ACCOUNT STTM_CUST_ACCOUNT%ROWTYPE;
+    BEGIN
+        IF TRIM(P_BRANCH_CODE) IS NULL OR TRIM(P_CUST_AC_NO) IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20101, 'Branch and account number are required.');
+        END IF;
+
+        SELECT *
+          INTO L_ACCOUNT
+          FROM STTM_CUST_ACCOUNT
+         WHERE BRANCH_CODE = TRIM(P_BRANCH_CODE)
+           AND CUST_AC_NO = TRIM(P_CUST_AC_NO)
+           FOR UPDATE;
+
+        IF L_ACCOUNT.RECORD_STAT = 'C' THEN
+            RAISE_APPLICATION_ERROR(-20103, 'Account is closed.');
+        END IF;
+
+        IF L_ACCOUNT.AUTH_STAT = 'U' THEN
+            RAISE_APPLICATION_ERROR(-20104, 'Account is not yet authorized.');
+        END IF;
+
+        RETURN L_ACCOUNT;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            RAISE_APPLICATION_ERROR(-20102, 'Account not found.');
+    END FN_LOCK_OPEN;
+
+    PROCEDURE PR_CHANGE_FIELD (
+        P_REQUEST  IN CSTM_ACCT_SERVICE_REQ%ROWTYPE,
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_FIELD    IN VARCHAR2,
+        P_OLD      IN VARCHAR2,
+        P_NEW      IN VARCHAR2,
+        P_LOG_CODE IN VARCHAR2,
+        P_CHECKER  IN VARCHAR2
+    ) IS
+        L_MOD_NO STTM_CUST_ACCOUNT.MOD_NO%TYPE;
+    BEGIN
+        -- The log key is branch, account and MOD_NO, so never reuse a logged number.
+        SELECT GREATEST(P_ACCOUNT.MOD_NO, NVL(MAX(MOD_NO), 0)) + 1
+          INTO L_MOD_NO
+          FROM STTB_ACCOUNT_LOG
+         WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+           AND ACCOUNT_NUMBER = P_ACCOUNT.CUST_AC_NO;
+
+        UPDATE STTM_CUST_ACCOUNT
+           SET AC_STAT_BLOCK    = DECODE(P_FIELD, 'AC_STAT_BLOCK',   P_NEW, AC_STAT_BLOCK),
+               AC_STAT_FROZEN   = DECODE(P_FIELD, 'AC_STAT_FROZEN',  P_NEW, AC_STAT_FROZEN),
+               AC_STAT_NO_DR    = DECODE(P_FIELD, 'AC_STAT_NO_DR',   P_NEW, AC_STAT_NO_DR),
+               AC_STAT_NO_CR    = DECODE(P_FIELD, 'AC_STAT_NO_CR',   P_NEW, AC_STAT_NO_CR),
+               AC_STAT_DORMANT  = DECODE(P_FIELD, 'AC_STAT_DORMANT', P_NEW, AC_STAT_DORMANT),
+               RECORD_STAT      = DECODE(P_FIELD, 'RECORD_STAT',     P_NEW, RECORD_STAT),
+               MOD_NO           = L_MOD_NO,
+               MAKER_ID         = P_REQUEST.MAKER_ID,
+               MAKER_DT_STAMP   = P_REQUEST.MAKER_DT_STAMP,
+               CHECKER_ID       = P_CHECKER,
+               CHECKER_DT_STAMP = SYSDATE
+         WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+           AND CUST_AC_NO = P_ACCOUNT.CUST_AC_NO;
+
+        -- STTB_ACCOUNT has no block flag for customer accounts, and may have no row.
+        UPDATE STTB_ACCOUNT
+           SET AC_STAT_FROZEN   = DECODE(P_FIELD, 'AC_STAT_FROZEN',  P_NEW, AC_STAT_FROZEN),
+               AC_STAT_NO_DR    = DECODE(P_FIELD, 'AC_STAT_NO_DR',   P_NEW, AC_STAT_NO_DR),
+               AC_STAT_NO_CR    = DECODE(P_FIELD, 'AC_STAT_NO_CR',   P_NEW, AC_STAT_NO_CR),
+               AC_STAT_DORMANT  = DECODE(P_FIELD, 'AC_STAT_DORMANT', P_NEW, AC_STAT_DORMANT),
+               AC_GL_REC_STATUS = DECODE(P_FIELD, 'RECORD_STAT',     P_NEW, AC_GL_REC_STATUS)
+         WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+           AND AC_GL_NO = P_ACCOUNT.CUST_AC_NO
+           AND AC_OR_GL = 'A';
+
+        IF P_FIELD = 'AC_STAT_DORMANT' THEN
+            UPDATE STTM_CUST_ACCOUNT_DORMANCY
+               SET DORMANCY_END_DT = TRUNC(SYSDATE)
+             WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+               AND CUST_AC_NO = P_ACCOUNT.CUST_AC_NO
+               AND DORMANCY_END_DT IS NULL;
+        END IF;
+
+        INSERT INTO STTB_ACCOUNT_LOG (
+            BRANCH_CODE, ACCOUNT_NUMBER, AC_OR_GL, ACTION_CODE, MOD_NO,
+            MAKER_ID, MAKER_DT_STAMP, CHECKER_ID, CHECKER_DT_STAMP, EVENT_STATUS,
+            FIELD_NAME, OLD_VALUE, NEW_VALUE, TABLE_NAME
+        ) VALUES (
+            P_ACCOUNT.BRANCH_CODE, P_ACCOUNT.CUST_AC_NO, 'A', P_LOG_CODE, L_MOD_NO,
+            P_REQUEST.MAKER_ID, P_REQUEST.MAKER_DT_STAMP, P_CHECKER, SYSDATE, 'S',
+            P_FIELD, P_OLD, P_NEW, 'STTM_CUST_ACCOUNT'
+        );
+    END PR_CHANGE_FIELD;
+
+END STPKS_ACCOUNT;
+/

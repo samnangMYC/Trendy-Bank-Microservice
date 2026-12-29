@@ -1,0 +1,113 @@
+-- STDSTCHN, account status change: which actions exist, when they are allowed, what they change.
+CREATE OR REPLACE PACKAGE STPKS_STDSTCHN AUTHID DEFINER
+    ACCESSIBLE BY (PACKAGE PKG_ACCOUNT_SERVICING)
+AS
+
+    C_FUNCTION_ID CONSTANT VARCHAR2(8) := 'STDSTCHN';
+
+    -- Raises -20105 to -20107 if the action is unknown or not allowed now.
+    PROCEDURE PR_VALIDATE (
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_ACTION   IN VARCHAR2
+    );
+
+    -- Checks the rules again, because the account may have changed, and changes the status.
+    PROCEDURE PR_APPLY (
+        P_REQUEST  IN CSTM_ACCT_SERVICE_REQ%ROWTYPE,
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_CHECKER  IN VARCHAR2
+    );
+
+END STPKS_STDSTCHN;
+/
+CREATE OR REPLACE PACKAGE BODY STPKS_STDSTCHN AS
+
+    TYPE T_CHANGE IS RECORD (
+        FIELD_NAME   STTB_ACCOUNT_LOG.FIELD_NAME%TYPE,
+        NEW_VALUE    VARCHAR2(1),
+        LOG_CODE     STTB_ACCOUNT_LOG.ACTION_CODE%TYPE,   -- At most 10 characters
+        RESTRICTION  CSTM_ACCT_RESTR_CTRL.RESTRICTION_CODE%TYPE
+    );
+
+    FUNCTION RESOLVE_ACTION (P_ACTION IN VARCHAR2) RETURN T_CHANGE IS
+        L_CHANGE T_CHANGE;
+    BEGIN
+        L_CHANGE := CASE P_ACTION
+            WHEN 'BLOCK'        THEN T_CHANGE('AC_STAT_BLOCK',   'Y', 'BLOCK',      NULL)
+            WHEN 'UNBLOCK'      THEN T_CHANGE('AC_STAT_BLOCK',   'N', 'UNBLOCK',    NULL)
+            WHEN 'FREEZE'       THEN T_CHANGE('AC_STAT_FROZEN',  'Y', 'FREEZE',     NULL)
+            WHEN 'UNFREEZE'     THEN T_CHANGE('AC_STAT_FROZEN',  'N', 'UNFREEZE',   'FROZEN')
+            WHEN 'NO_DEBIT'     THEN T_CHANGE('AC_STAT_NO_DR',   'Y', 'NO_DR',      NULL)
+            WHEN 'ALLOW_DEBIT'  THEN T_CHANGE('AC_STAT_NO_DR',   'N', 'ALLOW_DR',   'NO_DEBIT')
+            WHEN 'NO_CREDIT'    THEN T_CHANGE('AC_STAT_NO_CR',   'Y', 'NO_CR',      NULL)
+            WHEN 'ALLOW_CREDIT' THEN T_CHANGE('AC_STAT_NO_CR',   'N', 'ALLOW_CR',   'NO_CREDIT')
+            WHEN 'REACTIVATE'   THEN T_CHANGE('AC_STAT_DORMANT', 'N', 'REACTIVATE', NULL)
+        END;
+
+        IF L_CHANGE.FIELD_NAME IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20105, 'Unsupported status action.');
+        END IF;
+
+        RETURN L_CHANGE;
+    END RESOLVE_ACTION;
+
+    PROCEDURE CHECK_STATUS_CHANGE (
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_CHANGE   IN T_CHANGE
+    ) IS
+        L_CURRENT VARCHAR2(1);
+        L_COUNT   NUMBER;
+    BEGIN
+        L_CURRENT := CASE P_CHANGE.FIELD_NAME
+                         WHEN 'AC_STAT_BLOCK'   THEN P_ACCOUNT.AC_STAT_BLOCK
+                         WHEN 'AC_STAT_FROZEN'  THEN P_ACCOUNT.AC_STAT_FROZEN
+                         WHEN 'AC_STAT_NO_DR'   THEN P_ACCOUNT.AC_STAT_NO_DR
+                         WHEN 'AC_STAT_NO_CR'   THEN P_ACCOUNT.AC_STAT_NO_CR
+                         WHEN 'AC_STAT_DORMANT' THEN P_ACCOUNT.AC_STAT_DORMANT
+                     END;
+
+        IF L_CURRENT = P_CHANGE.NEW_VALUE THEN
+            RAISE_APPLICATION_ERROR(-20106, 'Account already has this status.');
+        END IF;
+
+        -- A restriction approved through CSTM_ACCT_RESTR_REQ needs its own release request.
+        IF P_CHANGE.RESTRICTION IS NOT NULL THEN
+            SELECT COUNT(*)
+              INTO L_COUNT
+              FROM CSTM_ACCT_RESTR_CTRL
+             WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+               AND CUST_AC_NO = P_ACCOUNT.CUST_AC_NO
+               AND RESTRICTION_CODE = P_CHANGE.RESTRICTION
+               AND CTRL_STATUS = 'ACTIVE';
+
+            IF L_COUNT > 0 THEN
+                RAISE_APPLICATION_ERROR(
+                    -20107, 'Restriction is held by an approved restriction request.');
+            END IF;
+        END IF;
+    END CHECK_STATUS_CHANGE;
+
+    PROCEDURE PR_VALIDATE (
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_ACTION   IN VARCHAR2
+    ) IS
+    BEGIN
+        CHECK_STATUS_CHANGE(P_ACCOUNT, RESOLVE_ACTION(P_ACTION));
+    END PR_VALIDATE;
+
+    PROCEDURE PR_APPLY (
+        P_REQUEST  IN CSTM_ACCT_SERVICE_REQ%ROWTYPE,
+        P_ACCOUNT  IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_CHECKER  IN VARCHAR2
+    ) IS
+        L_CHANGE T_CHANGE := RESOLVE_ACTION(P_REQUEST.ACTION_CODE);
+    BEGIN
+        CHECK_STATUS_CHANGE(P_ACCOUNT, L_CHANGE);
+        STPKS_ACCOUNT.PR_CHANGE_FIELD(
+            P_REQUEST, P_ACCOUNT, L_CHANGE.FIELD_NAME,
+            CASE L_CHANGE.NEW_VALUE WHEN 'Y' THEN 'N' ELSE 'Y' END,
+            L_CHANGE.NEW_VALUE, L_CHANGE.LOG_CODE, P_CHECKER);
+    END PR_APPLY;
+
+END STPKS_STDSTCHN;
+/

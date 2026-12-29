@@ -1,4 +1,5 @@
 -- Entry point of fund-transfer-service for internal transfers.
+-- Needs SMPKS_USER from account-service/db/oracle.
 CREATE OR REPLACE PACKAGE GWPKS_FTSERVICE AUTHID DEFINER AS
 
     -- Every procedure leaves P_ERR_CODE null on success. Otherwise it holds an FT-... code,
@@ -48,25 +49,13 @@ END GWPKS_FTSERVICE;
 /
 CREATE OR REPLACE PACKAGE BODY GWPKS_FTSERVICE AS
 
-    -- Same rule as CHECK_USER in PKG_ACCOUNT_SERVICING.
     FUNCTION FN_CHECK_USER(
         P_USER_ID    IN VARCHAR2,
         P_ERR_CODE   IN OUT VARCHAR2,
         P_ERR_PARAMS IN OUT VARCHAR2
     ) RETURN BOOLEAN IS
-        L_COUNT NUMBER;
     BEGIN
-        SELECT COUNT(*)
-          INTO L_COUNT
-          FROM SMTB_USER
-         WHERE USER_ID = P_USER_ID
-           AND USER_STATUS = 'A'
-           AND RECORD_STAT = 'O'
-           AND AUTH_STAT = 'A'
-           AND (START_DATE IS NULL OR START_DATE <= SYSDATE)
-           AND (END_DATE IS NULL OR END_DATE >= TRUNC(SYSDATE));
-
-        IF L_COUNT = 0 THEN
+        IF NOT SMPKS_USER.FN_IS_ACTIVE(P_USER_ID) THEN
             RETURN FTPKS_FTDTRONL_UTILS.FN_FAIL(
                 'FT-026', 'User is not an active user.', P_ERR_CODE, P_ERR_PARAMS);
         END IF;
