@@ -1,7 +1,8 @@
 # FLEXCUBE refactor in 10 scheduled steps
 
 Every evening the next step runs in Claude Code, on branch `refactor/flexcube` and in the schema `BANKING_DEV`.
-A step starts only after you approved the one before it. Nothing is pushed to GitHub.
+A step starts only after you approved the one before it.
+Order: 01, 02, 05 to 09 (fund transfer), then 03 and 04 (customer, account), then 10. Nothing is pushed to GitHub.
 
 ## Once
 1. `bash tools/db/setup-backup-dir.sh` creates the backup folder. It uses the database administrator in the container.

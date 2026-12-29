@@ -1,5 +1,5 @@
 -- Entry point of fund-transfer-service for internal transfers.
--- Needs SMPKS_USER from account-service/db/oracle.
+-- Needs common/SMPKS_USER.sql.
 CREATE OR REPLACE PACKAGE GWPKS_FTSERVICE AUTHID DEFINER AS
 
     -- Every procedure leaves P_ERR_CODE null on success. Otherwise it holds an FT-... code,
