@@ -13,3 +13,11 @@ db_password() {
         | sed -nE 's/^ +password: *//p' | head -1 \
         | sed -E 's/^\$\{[A-Z_]+:(.*)\}$/\1/; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' | tr -d '\n'
 }
+
+# Runs expdp or impdp as BANKING_DEV:  pump <program> <parameter>...
+# The login goes into a private temporary file in the container, so that no process list shows it.
+pump() {
+    { printf 'USERID=%s/"%s"@//localhost:1521/%s\nDIRECTORY=%s\n' "$DB_USER" "$(db_password)" "$DB_SERVICE" "$DB_DIRECTORY"
+      printf '%s\n' "${@:2}"; } | MSYS_NO_PATHCONV=1 docker exec -i "$DB_CONTAINER" bash -c \
+        'umask 077; f=$(mktemp); trap "rm -f $f" EXIT; cat > "$f"; "$0" PARFILE="$f" < /dev/null 2>&1' "$1"
+}

@@ -29,6 +29,6 @@ How to use the tools here
   Use --out for large exports. Put helper scripts that should not be kept in db/oracle/tmp/ (git ignores it).
 - The runner makes a backup before you start, and a person reviews your work afterwards.
 - db/oracle/test/run_all.sql must end with an error (RAISE_APPLICATION_ERROR) if any test failed, and roll back its data. The
-  runner runs it with --strict, then "./gradlew test --rerun-tasks --continue", and trusts only its own results.
+  runner runs it with --strict, then "./gradlew test --rerun-tasks --continue --parallel", and trusts only its own results.
 - Do not add reports/ to git. End the commit message with: Co-Authored-By: Claude <noreply@anthropic.com>
 - Read the results of the earlier steps in tools/flexcube-refactor/results/ first.

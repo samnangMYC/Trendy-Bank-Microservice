@@ -7,10 +7,6 @@ export MSYS_NO_PATHCONV=1
 NAME=${1:?name of the backup}
 [[ "$NAME" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Use letters, digits and _ only." >&2; exit 2; }
 
-pump() {   # program, parameters
-    { printf 'USERID=%s/"%s"@//localhost:1521/%s\nDIRECTORY=%s\n' "$DB_USER" "$(db_password)" "$DB_SERVICE" "$DB_DIRECTORY"
-      printf '%s\n' "${@:2}"; } | docker exec -i "$DB_CONTAINER" "$1" PARFILE=/dev/stdin 2>&1
-}
 
 pump expdp "SCHEMAS=$DB_USER" "DUMPFILE=$NAME.dmp" "LOGFILE=$NAME.log" "FLASHBACK_TIME=SYSTIMESTAMP" \
     | grep -E 'ORA-|UDE-|successfully|completed' | tail -5

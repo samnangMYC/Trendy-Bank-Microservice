@@ -35,7 +35,7 @@ run_tests() {   # log file
           | grep . | grep -vxFf <(tr -d ' \r' < db/oracle/known_invalid.txt 2>/dev/null | grep .))
     [ -z "$bad" ] || { say "Invalid objects:" $bad; return 1; }
     echo "== Java tests" >> "$1"
-    ./gradlew test --rerun-tasks --continue --console=plain >> "$1" 2>&1 || { say "Java tests failed"; return 1; }
+    ./gradlew test --rerun-tasks --continue --parallel --console=plain >> "$1" 2>&1 || { say "Java tests failed"; return 1; }
 }
 
 cmd_run() {
@@ -66,12 +66,12 @@ cmd_run() {
 
     say "Step $n: Claude starts, log $log"
     prompt=$(cat "$PROMPTS/00-rules.md"; echo; cat "$PROMPTS/$n.md")
-    printf '%s\n' "$prompt" | timeout "${STEP_TIMEOUT:-4h}" "$CLAUDE" -p --permission-mode dontAsk \
-        --allowedTools "Read" "Glob" "Grep" "Edit(/**)" "Write(/**)" "Bash(bash tools/db/sql.sh:*)" "Bash(./gradlew:*)" "Bash(ls:*)" "Bash(mkdir:*)" \
+    printf '%s\n' "$prompt" | timeout "${STEP_TIMEOUT:-4h}" "$CLAUDE" -p --permission-mode dontAsk --strict-mcp-config \
+        --allowedTools "Read" "Glob" "Grep" "Edit(/**)" "Bash(bash tools/db/sql.sh:*)" "Bash(./gradlew:*)" "Bash(ls:*)" "Bash(mkdir:*)" \
             "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git ls-files:*)" \
             "Bash(git add:*)" "Bash(git mv:*)" "Bash(git commit:*)" \
-        --disallowedTools "Edit(/tools/db/**)" "Write(/tools/db/**)" "Edit(/tools/flexcube-refactor/prompts/**)" "Write(/tools/flexcube-refactor/prompts/**)" \
-            "Edit(/tools/flexcube-refactor/*.*)" "Write(/tools/flexcube-refactor/*.*)" "Edit(/.git*)" "Write(/.git*)" "Edit(/.claude/**)" "Write(/.claude/**)" \
+        --disallowedTools "Bash(docker:*)" "Bash(git push:*)" "PowerShell" "Edit(/tools/db/**)" "Edit(/tools/flexcube-refactor/prompts/**)" \
+            "Edit(/tools/flexcube-refactor/*.*)" "Edit(/.git*)" "Edit(/.claude/**)" \
         >> "$log" 2>&1
     local code=$? failed=
     [ $code = 0 ] || { say "Claude ended with code $code"; failed=1; }

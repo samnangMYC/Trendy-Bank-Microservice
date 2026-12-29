@@ -8,6 +8,7 @@ NAME=${1:?name of the backup}
 [[ "$NAME" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Use letters, digits and _ only." >&2; exit 2; }
 docker exec "$DB_CONTAINER" test -s "$DB_BACKUP_PATH/$NAME.dmp" || { echo "Backup $NAME.dmp does not exist." >&2; exit 1; }
 
+pump impdp "DUMPFILE=$NAME.dmp" "SQLFILE=$NAME.sql" "LOGFILE=${NAME}_check.log" > /dev/null || { echo "The backup cannot be read. Nothing was changed." >&2; exit 1; }
 connect() { printf 'WHENEVER SQLERROR EXIT FAILURE\nCONNECT %s/"%s"@//localhost:1521/%s\nSET FEEDBACK OFF PAGESIZE 0\n' "$DB_USER" "$(db_password)" "$DB_SERVICE"; }
 { connect; cat <<'SQL'; } | docker exec -i "$DB_CONTAINER" sqlplus -S /nolog || { echo "Could not empty the schema." >&2; exit 1; }
 BEGIN
@@ -29,7 +30,9 @@ END;
 /
 EXIT
 SQL
-{ printf 'USERID=%s/"%s"@//localhost:1521/%s\nDIRECTORY=%s\n' "$DB_USER" "$(db_password)" "$DB_SERVICE" "$DB_DIRECTORY"
-  printf 'SCHEMAS=%s\nDUMPFILE=%s.dmp\nLOGFILE=%s_restore.log\n' "$DB_USER" "$NAME" "$NAME"; } \
-    | docker exec -i "$DB_CONTAINER" impdp PARFILE=/dev/stdin 2>&1 | grep -E 'ORA-|UDI-|successfully|completed'
+RESULT=$(pump impdp "SCHEMAS=$DB_USER" "DUMPFILE=$NAME.dmp" "LOGFILE=${NAME}_restore.log"); CODE=$?
+ERRORS=$(printf "%s\n" "$RESULT" | grep -E "ORA-|UDI-" | grep -v ORA-39082)   # 39082: a package that was already invalid
 { connect; echo "SELECT 'Restored: '||COUNT(*)||' tables' FROM USER_TABLES;"; echo EXIT; } | docker exec -i "$DB_CONTAINER" sqlplus -S /nolog
+if [ -n "$ERRORS" ] || { [ $CODE != 0 ] && [ $CODE != 5 ]; }; then
+    printf "The import reported errors:\n%s\n" "$ERRORS" >&2; exit 1
+fi
