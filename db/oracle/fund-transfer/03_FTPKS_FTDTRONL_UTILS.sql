@@ -1,0 +1,295 @@
+-- Helpers shared by the FTDTRONL packages.
+CREATE OR REPLACE PACKAGE FTPKS_FTDTRONL_UTILS AS
+
+    C_SOURCE_INTERNAL CONSTANT VARCHAR2(15) := 'FT_INTERNAL';
+    -- PKG_ACCOUNT_SERVICING pays out the whole balance when it closes an account.
+    C_SOURCE_CLOSURE  CONSTANT VARCHAR2(15) := 'STDACLOS';
+    -- Checker of automatic steps. Not a user, so nobody can act with this name.
+    C_SYSTEM_USER     CONSTANT VARCHAR2(12) := 'SYSTEM';
+
+    -- Sets the error and returns FALSE, so that a stage can end with RETURN FN_FAIL(...).
+    FUNCTION FN_FAIL(
+        P_CODE       IN VARCHAR2,
+        P_TEXT       IN VARCHAR2,
+        P_ERR_CODE   IN OUT VARCHAR2,
+        P_ERR_PARAMS IN OUT VARCHAR2
+    ) RETURN BOOLEAN;
+
+    -- FT, business date of the branch, sequence number.
+    FUNCTION FN_NEW_CONTRACT_REF(P_BRANCH IN VARCHAR2) RETURN VARCHAR2;
+
+    -- Deposit GL of an account: its own GL, else its class, else the branch parameter
+    -- CUST_DEP_GL_<currency>. NULL if none is configured.
+    FUNCTION FN_DEPOSIT_GL(
+        P_ACCOUNT IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_DRCR    IN VARCHAR2
+    ) RETURN VARCHAR2;
+
+    -- Latest mid rate to local currency. NULL if there is no rate.
+    FUNCTION FN_LCY_RATE(P_BRANCH IN VARCHAR2, P_CCY IN VARCHAR2) RETURN NUMBER;
+
+    -- Rounds to the decimals of the currency, 2 if they are not known.
+    FUNCTION FN_ROUND(P_AMOUNT IN NUMBER, P_CCY IN VARCHAR2) RETURN NUMBER;
+
+    -- Amount in local currency, rounded.
+    FUNCTION FN_LCY_AMOUNT(P_AMOUNT IN NUMBER, P_RATE IN NUMBER) RETURN NUMBER;
+
+    -- Locks both accounts in key order, so opposite transfers cannot deadlock. It waits at most
+    -- 10 seconds; FN_MAIN reports a busy account as FT-033.
+    -- A missing account is reported later by FN_CHECK_ACCOUNT.
+    PROCEDURE PR_LOCK_ACCOUNTS(P_FTDTRONL IN FTPKS_FTDTRONL_MAIN.TY_FTDTRONL);
+
+    -- Amounts of unauthorized transfers: P_SIGN 1 holds them, -1 releases them. The charges are held too.
+    PROCEDURE PR_CHANGE_HOLD(P_FTDTRONL IN FTPKS_FTDTRONL_MAIN.TY_FTDTRONL, P_SIGN IN NUMBER);
+
+    -- What an account can still pay: without held, blocked and uncollected money and, unless
+    -- P_KEEP_MINIMUM is FALSE, without its minimum balance.
+    FUNCTION FN_SPENDABLE(
+        P_BRANCH       IN VARCHAR2,
+        P_ACCOUNT_NO   IN VARCHAR2,
+        P_KEEP_MINIMUM IN BOOLEAN DEFAULT TRUE
+    ) RETURN NUMBER;
+
+    -- Account, customer and account class must be open and allow the entry (P_DRCR D or C).
+    FUNCTION FN_CHECK_ACCOUNT(
+        P_BRANCH     IN VARCHAR2,
+        P_ACCOUNT_NO IN VARCHAR2,
+        P_DRCR       IN VARCHAR2,
+        P_ACCOUNT    OUT STTM_CUST_ACCOUNT%ROWTYPE,
+        P_ERR_CODE   IN OUT VARCHAR2,
+        P_ERR_PARAMS IN OUT VARCHAR2
+    ) RETURN BOOLEAN;
+
+    -- Writes one event to the event history and the activity journal, returns its number.
+    FUNCTION FN_LOG_EVENT(
+        P_CONTRACT_REF_NO IN VARCHAR2,
+        P_EVENT_CODE      IN VARCHAR2,
+        P_USER_ID         IN VARCHAR2,
+        P_EVENT_DESC      IN VARCHAR2,
+        P_FAILED          IN BOOLEAN DEFAULT FALSE
+    ) RETURN NUMBER;
+
+END FTPKS_FTDTRONL_UTILS;
+/
+CREATE OR REPLACE PACKAGE BODY FTPKS_FTDTRONL_UTILS AS
+
+    C_BASE_CCY      CONSTANT VARCHAR2(3) := 'KHR';
+    C_LCY_RATE_TYPE CONSTANT VARCHAR2(8) := 'NBCREF';
+
+    FUNCTION FN_FAIL(
+        P_CODE       IN VARCHAR2,
+        P_TEXT       IN VARCHAR2,
+        P_ERR_CODE   IN OUT VARCHAR2,
+        P_ERR_PARAMS IN OUT VARCHAR2
+    ) RETURN BOOLEAN IS
+    BEGIN
+        P_ERR_CODE   := P_CODE;
+        P_ERR_PARAMS := P_TEXT;
+        RETURN FALSE;
+    END FN_FAIL;
+
+    FUNCTION FN_NEW_CONTRACT_REF(P_BRANCH IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        -- A branch without a date is refused later.
+        RETURN 'FT' || TO_CHAR(NVL(STPKS_BRANCH_DAY.FN_TODAY(P_BRANCH), SYSDATE), 'YYMMDD') || LPAD(FTSQ_CONTRACT_REF.NEXTVAL, 8, '0');
+    END FN_NEW_CONTRACT_REF;
+
+    FUNCTION FN_DEPOSIT_GL(
+        P_ACCOUNT IN STTM_CUST_ACCOUNT%ROWTYPE,
+        P_DRCR    IN VARCHAR2
+    ) RETURN VARCHAR2 IS
+        L_GL VARCHAR2(255);
+    BEGIN
+        SELECT COALESCE(
+                   CASE P_DRCR WHEN 'D' THEN P_ACCOUNT.DR_GL ELSE P_ACCOUNT.CR_GL END,
+                   (SELECT CASE P_DRCR WHEN 'D' THEN DR_GL_LINE ELSE CR_GL_LINE END
+                      FROM STTM_ACCOUNT_CLASS
+                     WHERE ACCOUNT_CLASS = P_ACCOUNT.ACCOUNT_CLASS),
+                   (SELECT PARAM_VALUE
+                      FROM FTTM_BRANCH_PARAM
+                     WHERE BRANCH_CODE = P_ACCOUNT.BRANCH_CODE
+                       AND PARAM_CODE = 'CUST_DEP_GL_' || P_ACCOUNT.CCY
+                       AND RECORD_STAT = 'O'
+                       AND AUTH_STAT = 'A'))
+          INTO L_GL
+          FROM DUAL;
+        RETURN L_GL;
+    END FN_DEPOSIT_GL;
+
+    FUNCTION FN_LCY_RATE(P_BRANCH IN VARCHAR2, P_CCY IN VARCHAR2) RETURN NUMBER IS
+        L_RATE NUMBER;
+    BEGIN
+        IF P_CCY = C_BASE_CCY THEN
+            RETURN 1;
+        END IF;
+        SELECT MAX(MID_RATE) KEEP (DENSE_RANK LAST ORDER BY RATE_DATE, RATE_SERIAL)
+          INTO L_RATE
+          FROM CYTB_RATES_HISTORY
+         WHERE BRANCH_CODE = P_BRANCH
+           AND CCY1 = P_CCY
+           AND CCY2 = C_BASE_CCY
+           AND RATE_TYPE = C_LCY_RATE_TYPE;
+        RETURN L_RATE;
+    END FN_LCY_RATE;
+
+    FUNCTION FN_ROUND(P_AMOUNT IN NUMBER, P_CCY IN VARCHAR2) RETURN NUMBER IS
+        L_DECIMALS NUMBER;
+    BEGIN
+        SELECT NVL(MAX(CCY_DECIMALS), 2) INTO L_DECIMALS FROM CYTM_CCY_DEFN WHERE CCY_CODE = P_CCY;
+        RETURN ROUND(P_AMOUNT, L_DECIMALS);
+    END FN_ROUND;
+
+    FUNCTION FN_LCY_AMOUNT(P_AMOUNT IN NUMBER, P_RATE IN NUMBER) RETURN NUMBER IS
+    BEGIN
+        RETURN FN_ROUND(P_AMOUNT * P_RATE, C_BASE_CCY);
+    END FN_LCY_AMOUNT;
+
+    PROCEDURE PR_LOCK_ACCOUNTS(P_FTDTRONL IN FTPKS_FTDTRONL_MAIN.TY_FTDTRONL) IS
+        PROCEDURE LOCK_ONE(P_BRANCH IN VARCHAR2, P_ACCOUNT_NO IN VARCHAR2) IS
+        BEGIN
+            FOR R IN (SELECT CUST_AC_NO
+                        FROM STTM_CUST_ACCOUNT
+                       WHERE BRANCH_CODE = P_BRANCH
+                         AND CUST_AC_NO = P_ACCOUNT_NO
+                         FOR UPDATE WAIT 10) LOOP
+                NULL;
+            END LOOP;
+        END LOCK_ONE;
+    BEGIN
+        IF P_FTDTRONL.DR_ACC_BRN || '/' || P_FTDTRONL.DR_ACCOUNT
+           < P_FTDTRONL.CR_ACC_BRN || '/' || P_FTDTRONL.CR_ACCOUNT THEN
+            LOCK_ONE(P_FTDTRONL.DR_ACC_BRN, P_FTDTRONL.DR_ACCOUNT);
+            LOCK_ONE(P_FTDTRONL.CR_ACC_BRN, P_FTDTRONL.CR_ACCOUNT);
+        ELSE
+            LOCK_ONE(P_FTDTRONL.CR_ACC_BRN, P_FTDTRONL.CR_ACCOUNT);
+            LOCK_ONE(P_FTDTRONL.DR_ACC_BRN, P_FTDTRONL.DR_ACCOUNT);
+        END IF;
+    END PR_LOCK_ACCOUNTS;
+
+    PROCEDURE PR_CHANGE_HOLD(P_FTDTRONL IN FTPKS_FTDTRONL_MAIN.TY_FTDTRONL, P_SIGN IN NUMBER) IS
+    BEGIN
+        UPDATE STTM_CUST_ACCOUNT
+           SET ACY_UNAUTH_DR = ACY_UNAUTH_DR + P_SIGN * (P_FTDTRONL.DR_AMOUNT + NVL(P_FTDTRONL.CHARGE_AMOUNT, 0))
+         WHERE BRANCH_CODE = P_FTDTRONL.DR_ACC_BRN
+           AND CUST_AC_NO = P_FTDTRONL.DR_ACCOUNT;
+        UPDATE STTM_CUST_ACCOUNT
+           SET ACY_UNAUTH_CR = ACY_UNAUTH_CR + P_SIGN * P_FTDTRONL.CR_AMOUNT
+         WHERE BRANCH_CODE = P_FTDTRONL.CR_ACC_BRN
+           AND CUST_AC_NO = P_FTDTRONL.CR_ACCOUNT;
+    END PR_CHANGE_HOLD;
+
+    FUNCTION FN_SPENDABLE(
+        P_BRANCH       IN VARCHAR2,
+        P_ACCOUNT_NO   IN VARCHAR2,
+        P_KEEP_MINIMUM IN BOOLEAN DEFAULT TRUE
+    ) RETURN NUMBER IS
+        L_AMOUNT  NUMBER;
+        L_MINIMUM NUMBER;
+    BEGIN
+        -- The lower of the two, so that it is right whether or not a block also lowered ACY_AVL_BAL.
+        SELECT LEAST(ACY_AVL_BAL, ACY_CURR_BALANCE - ACY_BLOCKED_AMOUNT - ACY_UNCOLLECTED) - ACY_UNAUTH_DR,
+               MIN_REQD_BAL
+          INTO L_AMOUNT, L_MINIMUM
+          FROM STTM_CUST_ACCOUNT
+         WHERE BRANCH_CODE = P_BRANCH
+           AND CUST_AC_NO = P_ACCOUNT_NO;
+        RETURN L_AMOUNT - CASE WHEN P_KEEP_MINIMUM THEN L_MINIMUM ELSE 0 END;
+    END FN_SPENDABLE;
+
+    FUNCTION FN_CHECK_ACCOUNT(
+        P_BRANCH     IN VARCHAR2,
+        P_ACCOUNT_NO IN VARCHAR2,
+        P_DRCR       IN VARCHAR2,
+        P_ACCOUNT    OUT STTM_CUST_ACCOUNT%ROWTYPE,
+        P_ERR_CODE   IN OUT VARCHAR2,
+        P_ERR_PARAMS IN OUT VARCHAR2
+    ) RETURN BOOLEAN IS
+        L_CUST_STAT   STTM_CUSTOMER.RECORD_STAT%TYPE;
+        L_CUST_AUTH   STTM_CUSTOMER.AUTH_STAT%TYPE;
+        L_CLASS_COUNT NUMBER;
+    BEGIN
+        SELECT *
+          INTO P_ACCOUNT
+          FROM STTM_CUST_ACCOUNT
+         WHERE BRANCH_CODE = P_BRANCH
+           AND CUST_AC_NO = P_ACCOUNT_NO;
+
+        SELECT RECORD_STAT, AUTH_STAT
+          INTO L_CUST_STAT, L_CUST_AUTH
+          FROM STTM_CUSTOMER
+         WHERE CUSTOMER_NO = P_ACCOUNT.CUST_NO;
+
+        IF NVL(P_ACCOUNT.RECORD_STAT, 'O') <> 'O' OR NVL(P_ACCOUNT.AUTH_STAT, 'A') <> 'A' THEN
+            RETURN FN_FAIL('FT-ACC-001', 'Account is not open/authorized.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+        IF NVL(L_CUST_STAT, 'O') <> 'O' OR NVL(L_CUST_AUTH, 'A') <> 'A' THEN
+            RETURN FN_FAIL('FT-CIF-001', 'Customer is not open/authorized.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+        IF 'Y' IN (P_ACCOUNT.AC_STAT_BLOCK, P_ACCOUNT.AC_STAT_FROZEN, P_ACCOUNT.AC_STAT_DORMANT) THEN
+            RETURN FN_FAIL('FT-ACC-002', 'Account is blocked, frozen or dormant.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+        IF P_DRCR = 'D' AND P_ACCOUNT.AC_STAT_NO_DR = 'Y' THEN
+            RETURN FN_FAIL('FT-ACC-003', 'Debit is not allowed on the account.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+        IF P_DRCR = 'C' AND P_ACCOUNT.AC_STAT_NO_CR = 'Y' THEN
+            RETURN FN_FAIL('FT-ACC-004', 'Credit is not allowed on the account.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+
+        SELECT COUNT(*)
+          INTO L_CLASS_COUNT
+          FROM STTM_ACCOUNT_CLASS
+         WHERE ACCOUNT_CLASS = P_ACCOUNT.ACCOUNT_CLASS
+           AND NVL(RECORD_STAT, 'O') = 'O'
+           AND NVL(AUTH_STAT, 'A') = 'A';
+        IF L_CLASS_COUNT = 0 THEN
+            RETURN FN_FAIL('FT-ACC-005', 'Account class is missing or unauthorized.', P_ERR_CODE, P_ERR_PARAMS);
+        END IF;
+        RETURN TRUE;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            RETURN FN_FAIL('FT-ACC-006', 'Account or customer does not exist.', P_ERR_CODE, P_ERR_PARAMS);
+        WHEN TOO_MANY_ROWS THEN
+            RETURN FN_FAIL('FT-ACC-007', 'Duplicate account/customer rows found.', P_ERR_CODE, P_ERR_PARAMS);
+    END FN_CHECK_ACCOUNT;
+
+    FUNCTION FN_LOG_EVENT(
+        P_CONTRACT_REF_NO IN VARCHAR2,
+        P_EVENT_CODE      IN VARCHAR2,
+        P_USER_ID         IN VARCHAR2,
+        P_EVENT_DESC      IN VARCHAR2,
+        P_FAILED          IN BOOLEAN DEFAULT FALSE
+    ) RETURN NUMBER IS
+        L_EVENT_SEQ_NO NUMBER;
+        L_STATUS       VARCHAR2(12) := CASE WHEN P_FAILED THEN 'FAILED' ELSE 'PROCESSED' END;
+        L_JOURNAL_STAT VARCHAR2(12) := CASE WHEN P_FAILED THEN 'FAILED' ELSE 'SUCCESS' END;
+    BEGIN
+        SELECT NVL(MAX(EVENT_SEQ_NO), 0) + 1
+          INTO L_EVENT_SEQ_NO
+          FROM FTTB_CONTRACT_EVENT
+         WHERE CONTRACT_REF_NO = P_CONTRACT_REF_NO;
+
+        INSERT INTO FTTB_CONTRACT_EVENT(
+            CONTRACT_REF_NO, EVENT_SEQ_NO, EVENT_CODE, EVENT_DATE,
+            EVENT_STATUS, EVENT_DESCRIPTION, MAKER_ID, MAKER_DT_STAMP
+        ) VALUES(
+            P_CONTRACT_REF_NO, L_EVENT_SEQ_NO, P_EVENT_CODE, SYSDATE,
+            L_STATUS, SUBSTR(P_EVENT_DESC, 1, 255), P_USER_ID, SYSDATE
+        );
+
+        INSERT INTO FTTB_ACTIVITY_JOURNAL(
+            ACTIVITY_ID, CONTRACT_REF_NO, BRANCH_CODE, EVENT_CODE,
+            EVENT_SEQ_NO, EVENT_STATUS, EVENT_DATE, USER_ID, EVENT_DESC
+        )
+        SELECT FTSQ_ACTIVITY_ID.NEXTVAL, CONTRACT_REF_NO, BRANCH_CODE, P_EVENT_CODE,
+               L_EVENT_SEQ_NO, L_JOURNAL_STAT, SYSDATE, P_USER_ID, SUBSTR(P_EVENT_DESC, 1, 500)
+          FROM FTTB_CONTRACT_MASTER
+         WHERE CONTRACT_REF_NO = P_CONTRACT_REF_NO;
+
+        UPDATE CSTB_CONTRACT
+           SET LATEST_EVENT_SEQ_NO = L_EVENT_SEQ_NO
+         WHERE CONTRACT_REF_NO = P_CONTRACT_REF_NO;
+        RETURN L_EVENT_SEQ_NO;
+    END FN_LOG_EVENT;
+
+END FTPKS_FTDTRONL_UTILS;
+/

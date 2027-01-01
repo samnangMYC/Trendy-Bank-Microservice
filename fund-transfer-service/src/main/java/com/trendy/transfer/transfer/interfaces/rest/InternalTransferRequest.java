@@ -14,7 +14,7 @@ import java.time.LocalDate;
 
 public record InternalTransferRequest(
 
-        // Chosen by the caller; repeating it is refused, so a retry cannot pay twice
+        // Chosen by the caller. A retry with the same values returns the first transfer, so it cannot pay twice
         @NotBlank
         @Size(max = 16)
         @Schema(example = "MB2612270001")
@@ -52,7 +52,7 @@ public record InternalTransferRequest(
         @Schema(example = "50000")
         BigDecimal amount,
 
-        // Optional; only today is accepted
+        // Optional; whether a day other than today is accepted depends on the product
         LocalDate valueDate,
 
         @Size(max = 255)
@@ -62,13 +62,16 @@ public record InternalTransferRequest(
         @NotBlank
         @Size(max = 12)
         @Schema(example = "LABMAKER")
-        String makerId
+        String makerId,
+
+        // Optional; true after the maker has read the warnings of a CONFIRMATION_REQUIRED answer
+        Boolean acceptOverrides
 
 ) {
 
     public SubmitTransferCommand toCommand() {
         return new SubmitTransferCommand(
                 sourceRef.trim(), drAccBrn.trim(), drAccount.trim(), crAccBrn.trim(), crAccount.trim(),
-                ccy, amount, valueDate, narrative, makerId.trim());
+                ccy, amount, valueDate, narrative, makerId.trim(), Boolean.TRUE.equals(acceptOverrides), false);
     }
 }

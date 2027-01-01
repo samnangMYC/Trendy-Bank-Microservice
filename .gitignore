@@ -18,3 +18,9 @@ build/
 # Logs
 logs/
 *.log
+
+# FLEXCUBE refactor: local state
+tools/flexcube-refactor/status.csv
+tools/flexcube-refactor/status.csv.new
+tools/flexcube-refactor/logs/
+db/oracle/tmp/

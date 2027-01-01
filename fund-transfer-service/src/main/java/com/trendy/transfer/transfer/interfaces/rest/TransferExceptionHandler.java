@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -53,6 +54,14 @@ public class TransferExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message, request);
     }
 
+    // A query parameter of the wrong type, such as an unknown status.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleParameterType(
+            MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+
+        return buildError(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getName() + ": is not valid", request);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadableBody(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
@@ -68,7 +77,8 @@ public class TransferExceptionHandler {
         HttpStatus status = switch (ex.getError()) {
             case INVALID_REQUEST -> HttpStatus.BAD_REQUEST;
             case TRANSFER_NOT_FOUND, ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case DUPLICATE_SOURCE_REF, NOT_AWAITING_AUTHORIZATION -> HttpStatus.CONFLICT;
+            case DUPLICATE_SOURCE_REF, NOT_AWAITING_AUTHORIZATION, ACCOUNT_BUSY, CONFIRMATION_REQUIRED,
+                 NOT_CHANGEABLE, REVERSAL_NOT_POSSIBLE -> HttpStatus.CONFLICT;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
 
