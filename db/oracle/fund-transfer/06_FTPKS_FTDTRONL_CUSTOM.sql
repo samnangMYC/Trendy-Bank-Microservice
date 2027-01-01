@@ -1,5 +1,6 @@
--- Rules of this bank for FTDTRONL. They apply to transfers entered through the API; account
--- closure may pay out to another branch. Return FALSE with an error code to refuse an action.
+-- Hooks for rules that only this bank has. There are none now: the value date rule that was here is a
+-- preference of the product (FTTM_PRODUCT_PREF, checked by the KERNEL). Return FALSE with an error code
+-- to refuse an action.
 CREATE OR REPLACE PACKAGE FTPKS_FTDTRONL_CUSTOM AS
 
     FUNCTION FN_PRE_CHECK_MANDATORY(
@@ -105,18 +106,6 @@ CREATE OR REPLACE PACKAGE BODY FTPKS_FTDTRONL_CUSTOM AS
         P_ERR_PARAMS  IN OUT VARCHAR2
     ) RETURN BOOLEAN IS
     BEGIN
-        IF P_FTDTRONL.SOURCE_CODE = FTPKS_FTDTRONL_UTILS.C_SOURCE_INTERNAL THEN
-            -- Accounting between branches needs interbranch GL entries, which are not set up.
-            IF P_FTDTRONL.DR_ACC_BRN <> P_FTDTRONL.CR_ACC_BRN THEN
-                RETURN FTPKS_FTDTRONL_UTILS.FN_FAIL(
-                    'FT-021', 'Both accounts must be in the same branch.', P_ERR_CODE, P_ERR_PARAMS);
-            END IF;
-            -- Posting happens on authorization, so other value dates would be posted wrongly.
-            IF P_FTDTRONL.VALUE_DATE <> TRUNC(SYSDATE) THEN
-                RETURN FTPKS_FTDTRONL_UTILS.FN_FAIL(
-                    'FT-023', 'Value date must be today.', P_ERR_CODE, P_ERR_PARAMS);
-            END IF;
-        END IF;
         RETURN TRUE;
     END FN_PRE_DEFAULT_AND_VALIDATE;
 
@@ -173,13 +162,6 @@ CREATE OR REPLACE PACKAGE BODY FTPKS_FTDTRONL_CUSTOM AS
         P_ERR_PARAMS  IN OUT VARCHAR2
     ) RETURN BOOLEAN IS
     BEGIN
-        IF P_ACTION_CODE = FTPKS_FTDTRONL_MAIN.C_AUTH
-           AND P_FTDTRONL.SOURCE_CODE = FTPKS_FTDTRONL_UTILS.C_SOURCE_INTERNAL
-           AND P_FTDTRONL.VALUE_DATE < TRUNC(SYSDATE) THEN
-            RETURN FTPKS_FTDTRONL_UTILS.FN_FAIL(
-                'FT-028', 'Value date has passed. Reject the transfer and enter it again.',
-                P_ERR_CODE, P_ERR_PARAMS);
-        END IF;
         RETURN TRUE;
     END FN_PRE_PROCESS;
 

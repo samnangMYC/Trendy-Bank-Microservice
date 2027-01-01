@@ -22,7 +22,7 @@ DECLARE
     EXCEPTION WHEN OTHERS THEN EQ(P_TEST, FIRST_LINE, P_EXPECTED);
     END DECIDE;
 
-    PROCEDURE CLOSE_A(P_TEST IN VARCHAR2, P_TO_BRANCH IN VARCHAR2) IS
+    PROCEDURE CLOSE_A(P_TEST IN VARCHAR2, P_TO_BRANCH IN VARCHAR2) IS   -- also in USD
     BEGIN
         PKG_ACCOUNT_SERVICING.SUBMIT_CLOSURE('001', C_A, 'Test', C_MAKER, P_TO_BRANCH, C_B, G_REF);
         PKG_ACCOUNT_SERVICING.AUTHORIZE_REQUEST(G_REF, C_CHECKER, L_STATUS);
@@ -63,8 +63,13 @@ BEGIN
 
     NEW_ACCOUNT(C_A); NEW_ACCOUNT(C_B, P_BRANCH => '002');
     CLOSE_A('other branch', '002');
-    -- KNOWN BUG, fixed in step 07: no entries between the branches, so neither branch balances.
-    EQ('KNOWN BUG other branch, GL per branch', BRANCH_NET, '001 1000,002 -1000');
+    EQ('other branch, GL per branch', BRANCH_NET, '001 0,002 0');
+    ROLLBACK TO START_;
+
+    -- OWNR is a KHR product; its limit for USD lets it pay out USD accounts too.
+    NEW_ACCOUNT(C_A, 'USD'); NEW_ACCOUNT(C_B, 'USD', P_BRANCH => '002');
+    CLOSE_A('USD, other branch', '002');
+    EQ('USD, other branch, GL per branch', BRANCH_NET, '001 0,002 0');
 
     FINISH('account_closure_test');
 EXCEPTION WHEN OTHERS THEN ROLLBACK; RAISE;

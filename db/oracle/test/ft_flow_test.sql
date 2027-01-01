@@ -49,7 +49,7 @@ BEGIN
         EQ(R.CCY || ' B received', ACCOUNT_STATE(C_B), '1250.5/0/0');
         EQ(R.CCY || ' events', EVENTS(L_REF), 'SAVE,AUTH,INIT,LIQD');
         CHECK_LEDGER(R.CCY || ' posted', L_REF,
-            'LIQD D ' || C_A || ' 250.5 FTR TRANSFER; LIQD C ' || C_B || ' 250.5 FTR TRANSFER');
+            'LIQD D ' || C_A || ' 250.5 FTR AMT_EQUIV; LIQD C ' || C_B || ' 250.5 FTR TFR_AMT');
         EQ(R.CCY || ' total GL unchanged', GL_CLOSING(R.CCY) - G0, 0);
         SELECT LISTAGG(ADVICE_TYPE || ' ' || ADVICE_STATUS, ',') WITHIN GROUP (ORDER BY ADVICE_TYPE DESC)
           INTO L FROM FTTB_ADVICE WHERE CONTRACT_REF_NO = L_REF;
@@ -66,8 +66,8 @@ BEGIN
         EQ(R.CCY || ' A has it back', ACCOUNT_STATE(C_A), '1000/0/0');
         EQ(R.CCY || ' B gave it back', ACCOUNT_STATE(C_B), '1000/0/0');
         CHECK_LEDGER(R.CCY || ' reversed', L_REF,
-            'LIQD D ' || C_A || ' 250.5 FTR TRANSFER; LIQD C ' || C_B || ' 250.5 FTR TRANSFER; '
-            || 'REVR D ' || C_B || ' 250.5 REV TRANSFER; REVR C ' || C_A || ' 250.5 REV TRANSFER');
+            'LIQD D ' || C_A || ' 250.5 FTR AMT_EQUIV; LIQD C ' || C_B || ' 250.5 FTR TFR_AMT; '
+            || 'REVR D ' || C_B || ' 250.5 REV TFR_AMT; REVR C ' || C_A || ' 250.5 REV AMT_EQUIV');
         REVERSE_(L_REF);             EQ(R.CCY || ' reverse twice', G_CODE, 'FT-030');
         ROLLBACK TO ONE_CCY;
     END LOOP;
@@ -79,10 +79,10 @@ BEGIN
     REJECT(L_REF, P_REMARKS => ' '); EQ('reject without remarks', G_CODE, 'FT-027');
     REJECT(L_REF, C_MAKER);          EQ('maker rejects', G_CODE, 'FT-025');
     REJECT(L_REF);                   EQ('reject', G_CODE, NULL);
-    EQ('rejected', CONTRACT_STATE(L_REF), 'REJECTED/R/C/CANCELLED');
+    EQ('rejected', CONTRACT_STATE(L_REF), 'REJECTED/R/U/PENDING');
     EQ('hold on A released', ACCOUNT_STATE(C_A), '1000/0/0');
     EQ('hold on B released', ACCOUNT_STATE(C_B), '1000/0/0');
-    EQ('reject events', EVENTS(L_REF), 'SAVE,CANC');
+    EQ('reject events', EVENTS(L_REF), 'SAVE,REJT');
     AUTHORIZE(L_REF);                EQ('authorize after reject', G_CODE, 'FT-024');
 
     -- Reversal when B has spent the money
@@ -90,9 +90,9 @@ BEGIN
     UPDATE STTM_CUST_ACCOUNT SET ACY_AVL_BAL = 499, ACY_CURR_BALANCE = 499 WHERE CUST_AC_NO = C_B;
     REVERSE_(L_REF);                 EQ('reverse without money', G_CODE, 'FT-031');
     EQ('nothing changed', ACCOUNT_STATE(C_B), '499/0/0');
-    -- KNOWN BUG, fixed in step 08: money that B holds for another transfer can be taken by a reversal.
+    -- Money that B holds for another transfer stays with B.
     UPDATE STTM_CUST_ACCOUNT SET ACY_AVL_BAL = 600, ACY_CURR_BALANCE = 600, ACY_UNAUTH_DR = 400 WHERE CUST_AC_NO = C_B;
-    REVERSE_(L_REF);                 EQ('KNOWN BUG reverse takes held money', G_CODE, NULL);
+    REVERSE_(L_REF);                 EQ('reverse leaves held money', G_CODE, 'FT-031');
 
     FINISH('ft_flow_test');
 EXCEPTION WHEN OTHERS THEN ROLLBACK; RAISE;

@@ -16,7 +16,7 @@ DECLARE
                      P_RATE IN NUMBER DEFAULT NULL, P_PRODUCT IN VARCHAR2 DEFAULT NULL) IS
         R FTPKS_FTDTRONL_MAIN.TY_FTDTRONL;
     BEGIN
-        R.SOURCE_CODE := 'TEST'; R.MAKER_ID := C_MAKER; R.DR_ACC_BRN := '001'; R.CR_ACC_BRN := '001';
+        R.SOURCE_CODE := 'MOBILE'; R.MAKER_ID := C_MAKER; R.DR_ACC_BRN := '001'; R.CR_ACC_BRN := '001';
         R.DR_ACCOUNT := C_A; R.CR_ACCOUNT := C_B; R.DR_CCY := 'KHR'; R.DR_AMOUNT := 1;
         R.CR_AMOUNT := P_CR_AMOUNT; R.EXCH_RATE := P_RATE; R.PRODUCT_CODE := P_PRODUCT;
         SAVEPOINT DIRECT_CASE;
@@ -38,9 +38,16 @@ BEGIN
     ENTER('E', 1, P_CCY => 'THB');                   EQ('no product for the currency', G_CODE, 'FT-029');
     ENTER('E', 1, P_DR => 'NONE');                   EQ('unknown debit account', G_CODE, 'FT-020');
     ENTER('E', 1, P_CR => 'NONE');                   EQ('unknown credit account', G_CODE, 'FT-ACC-006');
-    ENTER('E', 1, P_CR_BRN => '002');                EQ('two branches', G_CODE, 'FT-021');
-    ENTER('E', 1, P_VALUE_DATE => TRUNC(SYSDATE) + 1); EQ('future value date', G_CODE, 'FT-023');
-    ENTER('E', 1, P_VALUE_DATE => TRUNC(SYSDATE) - 1); EQ('past value date', G_CODE, 'FT-023');
+    ENTER('E', 1, P_CR_BRN => '002');                EQ('account of another branch', G_CODE, 'FT-ACC-006');
+    -- 002 and 003 have no row in ACTM_IB_SETUP.
+    SAVEPOINT BRANCHES;
+    ALLOW_BRANCH('002');
+    NEW_ACCOUNT('TEST-FT-002', P_BRANCH => '002'); NEW_ACCOUNT('TEST-FT-003', P_BRANCH => '003');
+    GWPKS_FTSERVICE.PR_NEW('E', '002', 'TEST-FT-002', '003', 'TEST-FT-003', 'KHR', 1, NULL, 'Test', C_MAKER, G_REF, G_CODE, G_TEXT);
+    EQ('branches without GLs between them', G_CODE, 'FT-021');
+    ROLLBACK TO BRANCHES;
+    ENTER('E', 1, P_VALUE_DATE => TODAY + 1); EQ('future value date', G_CODE, 'FT-023');
+    ENTER('E', 1, P_VALUE_DATE => TODAY - 1); EQ('past value date', G_CODE, 'FT-023');
     ENTER('E', 1, P_MAKER => 'NOBODY');              EQ('unknown maker', G_CODE, 'FT-026');
     ENTER('E', 900.01);                              EQ('above the balance less the minimum', G_CODE, 'FT-022');
     DIRECT('credit amount differs', 'FT-007', P_CR_AMOUNT => 2);
@@ -88,13 +95,24 @@ BEGIN
     ENTER('L4', 200.01);                             EQ('above the daily limit', G_CODE, 'FT-016');
     ENTER('L5', 200);                                EQ('exactly the daily limit', G_CODE, NULL);
     ROLLBACK TO LIMITS;
+    UPDATE FTTM_LIMIT SET RECORD_STAT = 'C' WHERE PRODUCT_CODE = 'IFTK';
+    ENTER('L6', 1);                                  EQ('no limit set up', G_CODE, 'FT-032');
+    ROLLBACK TO LIMITS;
+    UPDATE STTM_CUST_ACCOUNT SET ACY_BLOCKED_AMOUNT = 800 WHERE CUST_AC_NO = C_A;
+    ENTER('B1', 100.01);                             EQ('blocked money', G_CODE, 'FT-022');
+    ENTER('B2', 100);                                EQ('all that is not blocked', G_CODE, NULL);
+    ROLLBACK TO LIMITS;
+    UPDATE GLTM_GLMASTER SET BLOCK = 'Y' WHERE GL_CODE = '211000002';
+    ENTER('G1', 1);                                  EQ('blocked GL', G_CODE, 'FT-008');
+    ROLLBACK TO LIMITS;
     SAVEPOINT PRODUCT_CASE;
     UPDATE FTTM_PRODUCT SET RECORD_STAT = 'C' WHERE PRODUCT_CODE = 'IFTK';
     ENTER('P1', 1);                                  EQ('product closed', G_CODE, 'FT-029');
     DIRECT('closed product named', 'FT-010', P_PRODUCT => 'IFTK');
     ROLLBACK TO PRODUCT_CASE;
     UPDATE FTTM_PRODUCT SET CHARGE_REQUIRED = 'Y' WHERE PRODUCT_CODE = 'IFTK';
-    ENTER('P2', 1);                                  EQ('product with charge', G_CODE, 'FT-012');
+    UPDATE FTTM_PRODUCT_CHARGE SET RECORD_STAT = 'C' WHERE PRODUCT_CODE = 'IFTK';
+    ENTER('P2', 1);                                  EQ('product without its charge', G_CODE, 'FT-012');
     ROLLBACK TO PRODUCT_CASE;
     UPDATE FTTM_PRODUCT SET SETTLEMENT_REQUIRED = 'Y' WHERE PRODUCT_CODE = 'IFTK';
     ENTER('P3', 1);                                  EQ('product with settlement', G_CODE, 'FT-013');
@@ -116,10 +134,12 @@ BEGIN
     AUTHORIZE(L_REF);                                EQ('B frozen since entry', G_CODE, 'FT-ACC-002');
     RESET_ACCOUNTS;
     UPDATE STTM_CUST_ACCOUNT SET ACY_CURR_BALANCE = 599, ACY_AVL_BAL = 599 WHERE CUST_AC_NO = C_A;
-    AUTHORIZE(L_REF);                                EQ('money gone since entry', G_CODE, 'FT-022');
-    EQ('still waiting', CONTRACT_STATE(L_REF), 'CAPTURED/U/U/PENDING');
+    AUTHORIZE(L_REF);                                EQ('money gone since entry', G_CODE, NULL);
+    EQ('waits for money', CONTRACT_STATE(L_REF), 'FUNDING_EXCEPTION/A/A/AUTHORIZED');
     EQ('still held', ACCOUNT_STATE(C_A), '599/500/0');
     UPDATE STTM_CUST_ACCOUNT SET ACY_CURR_BALANCE = 1000, ACY_AVL_BAL = 1000 WHERE CUST_AC_NO = C_A;
+    AUTHORIZE(L_REF);                                EQ('money is back', G_CODE, NULL);
+    ENTER('V', 100); L_REF := G_REF;
     UPDATE FTTB_CONTRACT_MASTER SET VALUE_DATE = VALUE_DATE - 1 WHERE CONTRACT_REF_NO = L_REF;
     AUTHORIZE(L_REF);                                EQ('value date passed', G_CODE, 'FT-028');
 

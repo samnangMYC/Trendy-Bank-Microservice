@@ -22,7 +22,7 @@ public class OpenApiConfig {
     public OpenAPI fundTransferServiceOpenApi() {
         return new OpenAPI().info(new Info()
                 .title("Trendy Bank - Fund Transfer Service")
-                .description("Internal transfers with maker-checker authorization.")
+                .description("Internal transfers from branches and channels: entry, amendment, authorization, reversal and queues.")
                 .version("v1"));
     }
 

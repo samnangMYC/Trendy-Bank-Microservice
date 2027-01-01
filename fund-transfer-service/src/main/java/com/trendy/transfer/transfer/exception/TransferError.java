@@ -30,7 +30,23 @@ public enum TransferError {
     CUSTOMER_NOT_OPEN("FT-CIF-001"),
     ACCOUNT_RESTRICTED("FT-ACC-002"),
     DEBIT_NOT_ALLOWED("FT-ACC-003"),
-    CREDIT_NOT_ALLOWED("FT-ACC-004");
+    CREDIT_NOT_ALLOWED("FT-ACC-004"),
+    ACCOUNT_BUSY("FT-033"),
+    CHANNEL_NOT_AVAILABLE("FT-034"),
+    BRANCH_NOT_ALLOWED("FT-035"),
+    PRODUCT_NOT_ALLOWED("FT-036"),
+    USER_LIMIT_EXCEEDED("FT-037"),
+    SIMILAR_TRANSFER("FT-038"),
+    /** Not a refusal: repeat the request with acceptOverrides after the user has read the message */
+    CONFIRMATION_REQUIRED("FT-039"),
+    BRANCH_CLOSED("FT-040"),
+    VALUE_DATE_IS_HOLIDAY("FT-041"),
+    REKEY_MISMATCH("FT-042"),
+    NOT_CHANGEABLE("FT-043"),
+    NOT_THE_MAKER("FT-044"),
+    REVERSAL_NOT_POSSIBLE("FT-030", "FT-045"),
+    REVERSAL_WITHOUT_MONEY("FT-031"),
+    ALREADY_APPROVED_BY_USER("FT-046");
 
     private final List<String> codes;
 
